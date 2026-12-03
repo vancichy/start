@@ -22,7 +22,7 @@
   nav { display: flex; gap: 4px; padding: 0 20px; background: var(--card); border-bottom: 1px solid var(--line); overflow-x: auto; }
   nav button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px 14px; font: inherit; cursor: pointer; color: var(--muted); white-space: nowrap; }
   nav button.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
-  main { max-width: 1150px; margin: 0 auto; padding: 20px; }
+  main { max-width: 1320px; margin: 0 auto; padding: 20px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 18px; }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
   .toolbar .hint { color: var(--muted); font-size: 13px; margin-left: auto; }
@@ -37,10 +37,16 @@
   th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .scroll { overflow-x: auto; }
-  table.plan { table-layout: fixed; min-width: 900px; }
-  .plan col.c-day { width: 110px; } .plan col.c-pers { width: 76px; } .plan col.c-cost { width: 100px; }
+  table.plan { table-layout: fixed; min-width: 1000px; }
+  .plan col.c-day { width: 104px; } .plan col.c-pers { width: 68px; } .plan col.c-cost { width: 92px; }
   .plan td.day { font-weight: 600; }
-  .cell { display: flex; gap: 4px; align-items: center; }
+  .cell { display: flex; gap: 4px; align-items: center; margin-bottom: 4px; }
+  button.add-dish { font-size: 12px; padding: 1px 8px; color: var(--accent); border-style: dashed; }
+  .plan button.icon { padding: 3px 5px; font-size: 12px; }
+  .plan tbody td { vertical-align: top; }
+  .plan tbody td.day, .plan tbody td.num { padding-top: 14px; }
+  .dish-count { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dish-count input { width: 48px; text-align: center; }
   .cell select { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; }
   .cell-cost { font-size: 12px; color: var(--muted); margin-top: 2px; }
   select, input[type=text], input[type=number] { font: inherit; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
@@ -109,6 +115,9 @@ const UNITS = ['g', 'ml', 'szt'];
 const DAYS_SHORT = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
 const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd: 4 os.
 const MAX_PERSONS = 30;
+const MAX_DISHES = 4;
+const DEFAULT_DISH_COUNT = { sniadanie: 1, obiad: 1, kolacja: 1 }; // ile dań losować do posiłku
+const DATA_VERSION = 2;
 
 /* ================= Dane domyślne =================
    Ceny przykładowe (PLN), orientacyjne – do edycji w zakładce "Produkty i ceny".
@@ -132,6 +141,9 @@ const DEFAULT_PRODUCTS = [
   P('banan', 'Banany', 'Warzywa i owoce', 'g', 1000, 6.50),
   P('jablko', 'Jabłka', 'Warzywa i owoce', 'g', 1000, 5.00),
   P('kapusta', 'Kapusta kiszona', 'Warzywa i owoce', 'g', 900, 7.00),
+  P('kapusta-biala', 'Kapusta biała', 'Warzywa i owoce', 'g', 1000, 4.00),
+  P('pietruszka', 'Pietruszka (korzeń)', 'Warzywa i owoce', 'g', 1000, 10.00),
+  P('seler', 'Seler (korzeń)', 'Warzywa i owoce', 'g', 1000, 6.00),
 
   P('jajka', 'Jajka (opak. 10)', 'Nabiał i jajka', 'szt', 10, 12.00),
   P('mleko', 'Mleko 2%', 'Nabiał i jajka', 'ml', 1000, 4.50),
@@ -149,6 +161,8 @@ const DEFAULT_PRODUCTS = [
   P('kielbasa', 'Kiełbasa', 'Mięso i ryby', 'g', 500, 15.00),
   P('boczek', 'Boczek wędzony', 'Mięso i ryby', 'g', 200, 9.00),
   P('dorsz', 'Filet z dorsza (mrożony)', 'Mięso i ryby', 'g', 400, 22.00),
+  P('schab', 'Schab bez kości', 'Mięso i ryby', 'g', 1000, 26.00),
+  P('rosolowa', 'Porcja rosołowa z kurczaka', 'Mięso i ryby', 'g', 1000, 12.00),
 
   P('chleb', 'Chleb', 'Pieczywo i zboża', 'g', 500, 6.00),
   P('tortilla', 'Tortille (opak. 6)', 'Pieczywo i zboża', 'szt', 6, 9.00),
@@ -157,6 +171,7 @@ const DEFAULT_PRODUCTS = [
   P('ryz', 'Ryż', 'Pieczywo i zboża', 'g', 1000, 7.00),
   P('makaron', 'Makaron', 'Pieczywo i zboża', 'g', 500, 5.50),
   P('kasza', 'Kasza gryczana', 'Pieczywo i zboża', 'g', 400, 5.00),
+  P('bulka-tarta', 'Bułka tarta', 'Pieczywo i zboża', 'g', 500, 4.00),
 
   P('passata', 'Passata pomidorowa', 'Spiżarnia', 'ml', 500, 5.50),
   P('fasola', 'Fasola czerwona (puszka)', 'Spiżarnia', 'g', 400, 4.50),
@@ -184,6 +199,8 @@ const DEFAULT_RECIPES = [
   R('r-kasza', 'Kasza gryczana z sosem pieczarkowym', 'obiad', { kasza: 80, pieczarki: 150, cebula: 50, smietana: 50, olej: 10 }),
   R('r-pomidorowa', 'Zupa pomidorowa z makaronem', 'obiad', { passata: 250, makaron: 50, marchew: 50, cebula: 30, kurczak: 50, smietana: 30 }),
   R('r-placki', 'Placki ziemniaczane ze śmietaną', 'obiad', { ziemniaki: 300, jajka: 0.5, maka: 30, cebula: 30, olej: 30, smietana: 50 }),
+  R('r-rosol', 'Rosół z makaronem', 'obiad', { rosolowa: 200, marchew: 80, pietruszka: 40, seler: 30, cebula: 30, makaron: 40 }),
+  R('r-schabowy', 'Kotlet schabowy z ziemniakami i surówką z kapusty', 'obiad', { schab: 150, jajka: 0.5, maka: 15, 'bulka-tarta': 25, olej: 20, ziemniaki: 250, 'kapusta-biala': 120, marchew: 30, smietana: 30 }),
   R('r-chili', 'Chili con carne z ryżem', 'obiad', { mielone: 120, fasola: 100, kukurydza: 50, passata: 100, papryka: 80, cebula: 40, czosnek: 1, ryz: 70 }),
 
   R('r-tortilla', 'Tortilla z kurczakiem i warzywami', 'kolacja', { tortilla: 2, kurczak: 100, salata: 0.2, pomidor: 80, papryka: 50, smietana: 30, olej: 5 }),
@@ -196,6 +213,7 @@ const DEFAULT_RECIPES = [
 ];
 
 /* ================= Stan ================= */
+const emptyPlan = () => DAYS.map(() => MEALS.map(() => []));
 let state = load();
 let ui = { tab: 'plan', editingRecipe: null, bought: {} };
 
@@ -204,7 +222,9 @@ function freshState() {
     dayPersons: DEFAULT_DAY_PERSONS.slice(),
     products: structuredClone(DEFAULT_PRODUCTS),
     recipes: structuredClone(DEFAULT_RECIPES),
-    plan: DAYS.map(() => MEALS.map(() => null)),
+    dishCount: { ...DEFAULT_DISH_COUNT },
+    dataVersion: DATA_VERSION,
+    plan: emptyPlan(),
   };
 }
 function load() {
@@ -215,6 +235,16 @@ function load() {
       if (!Array.isArray(s.dayPersons) || s.dayPersons.length !== DAYS.length) s.dayPersons = DEFAULT_DAY_PERSONS.slice();
       delete s.persons;
       s.products.forEach(p => { if (p.src === undefined) p.src = EST; });
+      // migracja: jedno danie na posiłek -> lista dań
+      s.plan = s.plan.map(day => day.map(x => Array.isArray(x) ? x : (x ? [x] : [])));
+      if (!s.dishCount) s.dishCount = { ...DEFAULT_DISH_COUNT };
+      // wersja 2: dopisz nowe przykładowe produkty i przepisy (rosół, schabowy), jeśli ich brak
+      if ((s.dataVersion || 1) < 2) {
+        const pids = new Set(s.products.map(p => p.id)), rids = new Set(s.recipes.map(r => r.id));
+        DEFAULT_PRODUCTS.filter(p => !pids.has(p.id)).forEach(p => s.products.push(structuredClone(p)));
+        DEFAULT_RECIPES.filter(r => !rids.has(r.id)).forEach(r => s.recipes.push(structuredClone(r)));
+      }
+      s.dataVersion = DATA_VERSION;
       return s;
     }
   } catch (e) { /* uszkodzone dane – start od nowa */ }
@@ -235,16 +265,25 @@ function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
-/* Losuje tydzień: w ramach jednego typu posiłku brak powtórek, dopóki starcza przepisów. */
+/* Losuje tydzień: do każdego posiłku tyle dań, ile ustawiono w dishCount.
+   W ramach jednego posiłku dania nie powtarzają się w tygodniu, dopóki starcza przepisów,
+   a w jednym posiłku danego dnia nigdy nie ma dwóch takich samych. */
 function randomPlan(s = state) {
-  const columns = MEALS.map(m => {
+  const plan = DAYS.map(() => MEALS.map(() => []));
+  MEALS.forEach((m, mi) => {
     const pool = s.recipes.filter(r => r.type === m.key).map(r => r.id);
-    if (!pool.length) return DAYS.map(() => null);
-    let out = [];
-    while (out.length < DAYS.length) out = out.concat(shuffle(pool));
-    return out.slice(0, DAYS.length);
+    const n = Math.min(s.dishCount?.[m.key] ?? 1, pool.length);
+    let queue = [];
+    DAYS.forEach((_, d) => {
+      const cell = plan[d][mi];
+      while (cell.length < n) {
+        let k = queue.findIndex(id => !cell.includes(id));
+        if (k < 0) { queue = queue.concat(shuffle(pool)); continue; }
+        cell.push(queue.splice(k, 1)[0]);
+      }
+    });
   });
-  return DAYS.map((_, d) => MEALS.map((_, m) => columns[m][d]));
+  return plan;
 }
 /* Koszt surowców jednej porcji (proporcjonalnie do ceny opakowania). */
 function portionCost(recipe) {
@@ -253,7 +292,7 @@ function portionCost(recipe) {
     return p ? sum + i.qty / p.pack * p.price : sum;
   }, 0);
 }
-function mealCost(recipeId, d) {
+function dishCost(recipeId, d) {
   const r = recipeById(recipeId);
   return r ? portionCost(r) * state.dayPersons[d] : 0;
 }
@@ -273,7 +312,7 @@ function personsSummary() {
 /* Lista zakupów na cały tydzień – ilości wg liczby osób w danym dniu. */
 function shoppingList() {
   const totals = new Map();
-  state.plan.forEach((day, d) => day.forEach(rid => {
+  state.plan.forEach((day, d) => day.flat().forEach(rid => {
     const r = recipeById(rid);
     if (!r) return;
     r.ings.forEach(i => totals.set(i.product, (totals.get(i.product) || 0) + i.qty * state.dayPersons[d]));
@@ -322,18 +361,29 @@ function render() {
 }
 
 function renderPlan() {
+  const optionsFor = (mealKey, selected) => {
+    const opt = r => `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`;
+    return MEALS.map(m => {
+      const list = recipesOfType(m.key);
+      if (!list.length) return '';
+      return m.key === mealKey ? list.map(opt).join('') : `<optgroup label="${m.label}">${list.map(opt).join('')}</optgroup>`;
+    }).sort((a, b) => a.startsWith('<optgroup') - b.startsWith('<optgroup')).join('');
+  };
   let weekTotal = 0;
   const rows = DAYS.map((day, d) => {
     let dayTotal = 0;
     const cells = MEALS.map((m, mi) => {
-      const rid = state.plan[d][mi];
-      const cost = mealCost(rid, d);
+      const dishes = state.plan[d][mi];
+      const cost = dishes.reduce((sum, rid) => sum + dishCost(rid, d), 0);
       dayTotal += cost;
-      const opts = recipesOfType(m.key).map(r => `<option value="${esc(r.id)}" ${r.id === rid ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
-      return `<td><div class="cell">
-          <select data-d="${d}" data-m="${mi}" class="meal-select" title="${rid && recipeById(rid) ? esc(recipeById(rid).name) : ''}"><option value="">— brak —</option>${opts}</select>
-          <button class="btn icon reroll" data-d="${d}" data-m="${mi}" title="Wylosuj inny">🎲</button>
-        </div><div class="cell-cost">${rid ? money(cost) : '&nbsp;'}</div></td>`;
+      const lines = dishes.map((rid, k) => `<div class="cell">
+          <select data-d="${d}" data-m="${mi}" data-k="${k}" class="meal-select" title="${recipeById(rid) ? esc(recipeById(rid).name) : ''}">${optionsFor(m.key, rid)}</select>
+          <button class="btn icon reroll" data-d="${d}" data-m="${mi}" data-k="${k}" title="Wylosuj inne danie">🎲</button>
+          <button class="btn icon danger del-dish" data-d="${d}" data-m="${mi}" data-k="${k}" title="Usuń danie">✕</button>
+        </div>`).join('');
+      return `<td>${lines}
+        <button class="btn add-dish" data-d="${d}" data-m="${mi}">+ danie</button>
+        <div class="cell-cost">${dishes.length ? money(cost) + (dishes.length > 1 ? ` (${dishes.length} dania)` : '') : '&nbsp;'}</div></td>`;
     }).join('');
     weekTotal += dayTotal;
     return `<tr><td class="day">${day}</td>
@@ -350,6 +400,11 @@ function renderPlan() {
           <button class="btn" id="btnAllPersons">Ustaw</button>
           <button class="btn" id="btnDefaultPersons" title="Pn–Pt: 1 os., Sb–Nd: 4 os.">Domyślne</button>
         </span>
+      </div>
+      <div class="toolbar">
+        <span class="dish-count">Losuj dań do posiłku:
+          ${MEALS.map(m => `<label>${m.label} <input type="number" class="dish-count-in" data-meal="${m.key}" min="1" max="${MAX_DISHES}" step="1" value="${state.dishCount[m.key]}"></label>`).join('')}
+        </span>
         <span class="hint">Koszt pod posiłkiem = wartość zużytych składników dla liczby osób w danym dniu</span>
       </div>
       <div class="scroll"><table class="plan">
@@ -361,6 +416,7 @@ function renderPlan() {
     </div>`;
 
   const clampPersons = v => Math.min(MAX_PERSONS, Math.max(0, Math.round(+v) || 0));
+  const cellOf = el => state.plan[+el.dataset.d][+el.dataset.m];
   document.querySelectorAll('.day-persons').forEach(inp => inp.onchange = () => {
     state.dayPersons[+inp.dataset.d] = clampPersons(inp.value); commit();
   });
@@ -369,21 +425,36 @@ function renderPlan() {
     state.dayPersons = DAYS.map(() => v); commit();
   };
   document.getElementById('btnDefaultPersons').onclick = () => { state.dayPersons = DEFAULT_DAY_PERSONS.slice(); commit(); };
+  document.querySelectorAll('.dish-count-in').forEach(inp => inp.onchange = () => {
+    state.dishCount[inp.dataset.meal] = Math.min(MAX_DISHES, Math.max(1, Math.round(+inp.value) || 1)); commit();
+  });
   document.getElementById('btnRandom').onclick = () => { state.plan = randomPlan(); commit(); };
   document.getElementById('btnClear').onclick = () => {
-    if (confirm('Wyczyścić cały jadłospis?')) { state.plan = DAYS.map(() => MEALS.map(() => null)); commit(); }
+    if (confirm('Wyczyścić cały jadłospis?')) { state.plan = emptyPlan(); commit(); }
   };
   document.querySelectorAll('.meal-select').forEach(sel => sel.onchange = () => {
-    state.plan[+sel.dataset.d][+sel.dataset.m] = sel.value || null; commit();
+    cellOf(sel)[+sel.dataset.k] = sel.value; commit();
   });
-  document.querySelectorAll('.reroll').forEach(btn => btn.onclick = () => {
-    const d = +btn.dataset.d, mi = +btn.dataset.m;
-    const current = state.plan[d][mi];
-    const usedThisWeek = new Set(state.plan.map(day => day[mi]));
-    const pool = recipesOfType(MEALS[mi].key).map(r => r.id);
+  document.querySelectorAll('.del-dish').forEach(btn => btn.onclick = () => {
+    cellOf(btn).splice(+btn.dataset.k, 1); commit();
+  });
+  // Losuje danie, którego nie ma jeszcze w tym posiłku w tym tygodniu (a jeśli wszystkie użyte – którekolwiek spoza tej komórki).
+  const pickFor = (d, mi, exclude) => {
+    const usedThisWeek = new Set(state.plan.flatMap(day => day[mi]));
+    const pool = recipesOfType(MEALS[mi].key).map(r => r.id).filter(id => !exclude.includes(id));
     const fresh = pool.filter(id => !usedThisWeek.has(id));
-    const candidates = fresh.length ? fresh : pool.filter(id => id !== current);
-    if (candidates.length) { state.plan[d][mi] = candidates[Math.floor(Math.random() * candidates.length)]; commit(); }
+    const candidates = fresh.length ? fresh : pool;
+    return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+  };
+  document.querySelectorAll('.reroll').forEach(btn => btn.onclick = () => {
+    const d = +btn.dataset.d, mi = +btn.dataset.m, cell = cellOf(btn);
+    const id = pickFor(d, mi, cell);
+    if (id) { cell[+btn.dataset.k] = id; commit(); }
+  });
+  document.querySelectorAll('.add-dish').forEach(btn => btn.onclick = () => {
+    const d = +btn.dataset.d, mi = +btn.dataset.m, cell = cellOf(btn);
+    const id = pickFor(d, mi, cell) || state.recipes.find(r => !cell.includes(r.id))?.id;
+    if (id) { cell.push(id); commit(); }
   });
 }
 
@@ -556,7 +627,7 @@ function renderRecipes() {
     const r = recipeById(b.dataset.id);
     if (!confirm(`Usunąć przepis „${r.name}”? Zniknie też z jadłospisu.`)) return;
     state.recipes = state.recipes.filter(x => x.id !== r.id);
-    state.plan = state.plan.map(day => day.map(id => id === r.id ? null : id));
+    state.plan = state.plan.map(day => day.map(cell => cell.filter(id => id !== r.id)));
     commit();
   });
   if (!edit) return;
@@ -578,13 +649,7 @@ function renderRecipes() {
     if (!edit.ings.length) return alert('Dodaj co najmniej jeden składnik z ilością większą od zera.');
     if (edit.id) {
       const idx = state.recipes.findIndex(r => r.id === edit.id);
-      const old = state.recipes[idx];
-      if (old.type !== edit.type) {
-        // przepis zmienił typ posiłku – usuń go z kolumny, do której już nie pasuje
-        const mi = MEALS.findIndex(m => m.key === old.type);
-        state.plan.forEach(day => { if (day[mi] === edit.id) day[mi] = null; });
-      }
-      state.recipes[idx] = edit;
+      state.recipes[idx] = edit; // danie zostaje w jadłospisie także po zmianie typu posiłku
     } else {
       edit.id = uid('r');
       state.recipes.push(edit);
