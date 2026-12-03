@@ -13,8 +13,9 @@
   body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
   header { background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: center; }
   header h1 { font-size: 20px; margin: 0; margin-right: auto; }
-  .persons { display: flex; align-items: center; gap: 8px; }
-  .persons input { width: 64px; font-size: 16px; padding: 6px 8px; text-align: center; }
+  .plan input.day-persons { width: 56px; text-align: center; }
+  .persons-tools { display: flex; align-items: center; gap: 6px; }
+  .persons-tools input { width: 56px; text-align: center; }
   .summary { display: flex; gap: 18px; }
   .summary div { font-size: 13px; color: var(--muted); }
   .summary b { display: block; font-size: 18px; color: var(--ink); }
@@ -36,8 +37,8 @@
   th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .scroll { overflow-x: auto; }
-  table.plan { table-layout: fixed; min-width: 820px; }
-  .plan col.c-day { width: 110px; } .plan col.c-cost { width: 100px; }
+  table.plan { table-layout: fixed; min-width: 900px; }
+  .plan col.c-day { width: 110px; } .plan col.c-pers { width: 76px; } .plan col.c-cost { width: 100px; }
   .plan td.day { font-weight: 600; }
   .cell { display: flex; gap: 4px; align-items: center; }
   .cell select { flex: 1; min-width: 0; width: 100%; text-overflow: ellipsis; }
@@ -63,7 +64,7 @@
   .products input[type=number] { width: 90px; text-align: right; }
   .hidden { display: none !important; }
   @media print {
-    header .persons, header .summary, nav, .toolbar, .no-print { display: none !important; }
+    header .summary, nav, .toolbar, .no-print { display: none !important; }
     body { background: #fff; } .card { border: 0; padding: 0; }
   }
 </style>
@@ -71,10 +72,8 @@
 <body>
 <header>
   <h1>🍽️ Jadłospis tygodniowy</h1>
-  <label class="persons">Liczba osób:
-    <input id="persons" type="number" min="1" max="30" step="1">
-  </label>
   <div class="summary">
+    <div>Liczba osób<b id="sumPersons">–</b></div>
     <div>Koszt zakupów<b id="sumPacks">–</b></div>
     <div>Na osobę / dzień<b id="sumPerson">–</b></div>
   </div>
@@ -105,6 +104,9 @@ const MEALS = [
 ];
 const CATEGORIES = ['Warzywa i owoce', 'Nabiał i jajka', 'Mięso i ryby', 'Pieczywo i zboża', 'Spiżarnia'];
 const UNITS = ['g', 'ml', 'szt'];
+const DAYS_SHORT = ['Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb', 'Nd'];
+const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd: 4 os.
+const MAX_PERSONS = 30;
 
 /* ================= Dane domyślne =================
    Ceny przykładowe (PLN), orientacyjne – do edycji w zakładce "Produkty i ceny".
@@ -196,7 +198,7 @@ let ui = { tab: 'plan', editingRecipe: null, bought: {} };
 
 function freshState() {
   return {
-    persons: 2,
+    dayPersons: DEFAULT_DAY_PERSONS.slice(),
     products: structuredClone(DEFAULT_PRODUCTS),
     recipes: structuredClone(DEFAULT_RECIPES),
     plan: DAYS.map(() => MEALS.map(() => null)),
@@ -205,7 +207,12 @@ function freshState() {
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (s && Array.isArray(s.products) && Array.isArray(s.recipes) && Array.isArray(s.plan)) return s;
+    if (s && Array.isArray(s.products) && Array.isArray(s.recipes) && Array.isArray(s.plan)) {
+      // migracja ze starej wersji (jedna liczba osób na cały tydzień)
+      if (!Array.isArray(s.dayPersons) || s.dayPersons.length !== DAYS.length) s.dayPersons = DEFAULT_DAY_PERSONS.slice();
+      delete s.persons;
+      return s;
+    }
   } catch (e) { /* uszkodzone dane – start od nowa */ }
   const s = freshState();
   s.plan = randomPlan(s);
@@ -242,17 +249,30 @@ function portionCost(recipe) {
     return p ? sum + i.qty / p.pack * p.price : sum;
   }, 0);
 }
-function mealCost(recipeId) {
+function mealCost(recipeId, d) {
   const r = recipeById(recipeId);
-  return r ? portionCost(r) * state.persons : 0;
+  return r ? portionCost(r) * state.dayPersons[d] : 0;
 }
-/* Lista zakupów na cały tydzień dla zadanej liczby osób. */
+/* Suma osobodni w tygodniu (np. 5×1 + 2×4 = 13). */
+const personDays = () => state.dayPersons.reduce((a, b) => a + b, 0);
+/* Zwięzły opis liczby osób, np. "Pn–Pt: 1 os., Sb–Nd: 4 os." */
+function personsSummary() {
+  const parts = [];
+  for (let d = 0; d < DAYS.length;) {
+    let e = d;
+    while (e + 1 < DAYS.length && state.dayPersons[e + 1] === state.dayPersons[d]) e++;
+    parts.push(`${DAYS_SHORT[d]}${e > d ? '–' + DAYS_SHORT[e] : ''}: ${state.dayPersons[d]} os.`);
+    d = e + 1;
+  }
+  return parts.join(', ');
+}
+/* Lista zakupów na cały tydzień – ilości wg liczby osób w danym dniu. */
 function shoppingList() {
   const totals = new Map();
-  state.plan.forEach(day => day.forEach(rid => {
+  state.plan.forEach((day, d) => day.forEach(rid => {
     const r = recipeById(rid);
     if (!r) return;
-    r.ings.forEach(i => totals.set(i.product, (totals.get(i.product) || 0) + i.qty * state.persons));
+    r.ings.forEach(i => totals.set(i.product, (totals.get(i.product) || 0) + i.qty * state.dayPersons[d]));
   }));
   const rows = [];
   totals.forEach((qty, pid) => {
@@ -284,10 +304,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 /* ================= Widoki ================= */
 function render() {
-  document.getElementById('persons').value = state.persons;
   const { totalPacks } = shoppingList();
+  const pd = personDays();
+  const same = state.dayPersons.every(v => v === state.dayPersons[0]);
+  document.getElementById('sumPersons').textContent = same ? `${state.dayPersons[0]} os.` : personsSummary();
   document.getElementById('sumPacks').textContent = money(totalPacks);
-  document.getElementById('sumPerson').textContent = money(totalPacks / state.persons / DAYS.length);
+  document.getElementById('sumPerson').textContent = pd ? money(totalPacks / pd) : '–';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === ui.tab));
   ['plan', 'shop', 'products', 'recipes'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== ui.tab));
   ({ plan: renderPlan, shop: renderShop, products: renderProducts, recipes: renderRecipes })[ui.tab]();
@@ -299,7 +321,7 @@ function renderPlan() {
     let dayTotal = 0;
     const cells = MEALS.map((m, mi) => {
       const rid = state.plan[d][mi];
-      const cost = mealCost(rid);
+      const cost = mealCost(rid, d);
       dayTotal += cost;
       const opts = recipesOfType(m.key).map(r => `<option value="${esc(r.id)}" ${r.id === rid ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
       return `<td><div class="cell">
@@ -308,7 +330,8 @@ function renderPlan() {
         </div><div class="cell-cost">${rid ? money(cost) : '&nbsp;'}</div></td>`;
     }).join('');
     weekTotal += dayTotal;
-    return `<tr><td class="day">${day}</td>${cells}<td class="num">${money(dayTotal)}</td></tr>`;
+    return `<tr><td class="day">${day}</td>
+      <td><input type="number" class="day-persons" data-d="${d}" min="0" max="${MAX_PERSONS}" step="1" value="${state.dayPersons[d]}" title="Liczba osób w dniu: ${day}"></td>${cells}<td class="num">${money(dayTotal)}</td></tr>`;
   }).join('');
 
   document.getElementById('tab-plan').innerHTML = `
@@ -316,16 +339,30 @@ function renderPlan() {
       <div class="toolbar">
         <button class="btn primary" id="btnRandom">🎲 Losuj cały tydzień</button>
         <button class="btn" id="btnClear">Wyczyść</button>
-        <span class="hint">Koszt pod posiłkiem = wartość zużytych składników dla ${state.persons} os.</span>
+        <span class="persons-tools">Wszystkie dni:
+          <input type="number" id="allPersons" min="0" max="${MAX_PERSONS}" step="1" value="${state.dayPersons[0]}">
+          <button class="btn" id="btnAllPersons">Ustaw</button>
+          <button class="btn" id="btnDefaultPersons" title="Pn–Pt: 1 os., Sb–Nd: 4 os.">Domyślne</button>
+        </span>
+        <span class="hint">Koszt pod posiłkiem = wartość zużytych składników dla liczby osób w danym dniu</span>
       </div>
       <div class="scroll"><table class="plan">
-        <colgroup><col class="c-day"><col><col><col><col class="c-cost"></colgroup>
-        <thead><tr><th>Dzień</th>${MEALS.map(m => `<th>${m.label}</th>`).join('')}<th class="num">Koszt dnia</th></tr></thead>
+        <colgroup><col class="c-day"><col class="c-pers"><col><col><col><col class="c-cost"></colgroup>
+        <thead><tr><th>Dzień</th><th>Osoby</th>${MEALS.map(m => `<th>${m.label}</th>`).join('')}<th class="num">Koszt dnia</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="4">Razem (zużyte składniki)</td><td class="num">${money(weekTotal)}</td></tr></tfoot>
+        <tfoot><tr><td colspan="5">Razem (zużyte składniki, ${personDays()} osobodni)</td><td class="num">${money(weekTotal)}</td></tr></tfoot>
       </table></div>
     </div>`;
 
+  const clampPersons = v => Math.min(MAX_PERSONS, Math.max(0, Math.round(+v) || 0));
+  document.querySelectorAll('.day-persons').forEach(inp => inp.onchange = () => {
+    state.dayPersons[+inp.dataset.d] = clampPersons(inp.value); commit();
+  });
+  document.getElementById('btnAllPersons').onclick = () => {
+    const v = clampPersons(document.getElementById('allPersons').value);
+    state.dayPersons = DAYS.map(() => v); commit();
+  };
+  document.getElementById('btnDefaultPersons').onclick = () => { state.dayPersons = DEFAULT_DAY_PERSONS.slice(); commit(); };
   document.getElementById('btnRandom').onclick = () => { state.plan = randomPlan(); commit(); };
   document.getElementById('btnClear').onclick = () => {
     if (confirm('Wyczyścić cały jadłospis?')) { state.plan = DAYS.map(() => MEALS.map(() => null)); commit(); }
@@ -366,7 +403,7 @@ function renderShop() {
       <div class="toolbar">
         <button class="btn" id="btnCopy">📋 Kopiuj listę</button>
         <button class="btn" id="btnPrint">🖨️ Drukuj</button>
-        <span class="hint">Lista dla ${state.persons} os. na 7 dni</span>
+        <span class="hint">Lista na 7 dni – ${personsSummary()}</span>
       </div>
       <h2>Lista zakupów</h2>
       ${rows.length ? `<div class="scroll"><table>
@@ -383,7 +420,7 @@ function renderShop() {
   document.querySelectorAll('.bought-cb').forEach(cb => cb.onchange = () => { ui.bought[cb.dataset.id] = cb.checked; renderShop(); });
   const copy = document.getElementById('btnCopy');
   if (copy) copy.onclick = async () => {
-    const text = `Lista zakupów (${state.persons} os., 7 dni)\n` +
+    const text = `Lista zakupów na 7 dni (${personsSummary()})\n` +
       rows.map(r => `- ${r.p.name}: ${r.packs} × ${qtyFmt(r.p.pack, r.p.unit)} (${money(r.costPacks)})`).join('\n') +
       `\nRazem: ${money(totalPacks)}`;
     try { await navigator.clipboard.writeText(text); copy.textContent = '✔ Skopiowano'; }
@@ -444,8 +481,8 @@ function renderProducts() {
   };
   document.getElementById('btnReset').onclick = () => {
     if (!confirm('Przywrócić przykładowe produkty, ceny i przepisy? Twoje zmiany zostaną utracone.')) return;
-    const persons = state.persons;
-    state = freshState(); state.persons = persons; state.plan = randomPlan(); ui.bought = {};
+    const dayPersons = state.dayPersons;
+    state = freshState(); state.dayPersons = dayPersons; state.plan = randomPlan(); ui.bought = {};
     commit();
   };
 }
@@ -550,11 +587,6 @@ function commit() { save(); render(); }
 
 /* ================= Start ================= */
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { ui.tab = b.dataset.tab; render(); });
-document.getElementById('persons').onchange = e => {
-  const v = Math.round(+e.target.value);
-  if (v >= 1 && v <= 30) state.persons = v;
-  commit();
-};
 save();
 render();
 </script>
