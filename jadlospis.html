@@ -62,6 +62,8 @@
   .ing-row .unit { width: 34px; color: var(--muted); font-size: 13px; }
   .products input[type=text] { width: 100%; min-width: 150px; }
   .products input[type=number] { width: 90px; text-align: right; }
+  .products input.src { min-width: 170px; }
+  .est { display: inline-block; font-size: 11px; padding: 0 5px; border-radius: 4px; background: #fbeed5; color: #8a5a00; margin-left: 4px; vertical-align: 1px; }
   .hidden { display: none !important; }
   @media print {
     header .summary, nav, .toolbar, .no-print { display: none !important; }
@@ -111,7 +113,8 @@ const MAX_PERSONS = 30;
 /* ================= Dane domyślne =================
    Ceny przykładowe (PLN), orientacyjne – do edycji w zakładce "Produkty i ceny".
    pack = wielkość opakowania w jednostce, price = cena opakowania. */
-const P = (id, name, cat, unit, pack, price) => ({ id, name, cat, unit, pack, price });
+const EST = 'szacunek';
+const P = (id, name, cat, unit, pack, price) => ({ id, name, cat, unit, pack, price, src: EST });
 const DEFAULT_PRODUCTS = [
   P('pomidor', 'Pomidory', 'Warzywa i owoce', 'g', 1000, 12.00),
   P('ogorek', 'Ogórki', 'Warzywa i owoce', 'g', 1000, 8.00),
@@ -211,6 +214,7 @@ function load() {
       // migracja ze starej wersji (jedna liczba osób na cały tydzień)
       if (!Array.isArray(s.dayPersons) || s.dayPersons.length !== DAYS.length) s.dayPersons = DEFAULT_DAY_PERSONS.slice();
       delete s.persons;
+      s.products.forEach(p => { if (p.src === undefined) p.src = EST; });
       return s;
     }
   } catch (e) { /* uszkodzone dane – start od nowa */ }
@@ -295,6 +299,8 @@ function qtyFmt(qty, unit) {
   if (unit === 'ml' && qty >= 1000) return num(qty / 1000) + ' l';
   return num(qty) + ' ' + unit;
 }
+/* Cena szacunkowa = bez podanego źródła (paragonu). */
+const isEstimate = p => !p.src || p.src.trim().toLowerCase() === EST;
 function unitPrice(p) {
   if (p.unit === 'g') return money(p.price / p.pack * 1000) + '/kg';
   if (p.unit === 'ml') return money(p.price / p.pack * 1000) + '/l';
@@ -383,6 +389,7 @@ function renderPlan() {
 
 function renderShop() {
   const { rows, totalPacks, totalUsed } = shoppingList();
+  const estCount = rows.filter(r => isEstimate(r.p)).length;
   let lastCat = null;
   const body = rows.map(r => {
     let head = '';
@@ -390,7 +397,7 @@ function renderShop() {
     const bought = ui.bought[r.p.id];
     return head + `<tr class="${bought ? 'bought' : ''}">
       <td class="no-print"><input type="checkbox" class="bought-cb" data-id="${esc(r.p.id)}" ${bought ? 'checked' : ''}></td>
-      <td>${esc(r.p.name)}</td>
+      <td>${esc(r.p.name)}${isEstimate(r.p) ? '<span class="est" title="Cena szacunkowa – brak paragonu">≈ szac.</span>' : ''}</td>
       <td class="num">${qtyFmt(r.qty, r.p.unit)}</td>
       <td class="num">${r.packs} × ${qtyFmt(r.p.pack, r.p.unit)}</td>
       <td class="num">${money(r.costPacks)}</td>
@@ -413,7 +420,7 @@ function renderShop() {
       </table></div>
       <p class="note"><b>Koszt zakupu</b> – cena pełnych opakowań, które trzeba kupić (to zapłacisz w sklepie).
       <b>Wartość zużyta</b> – część kosztu przypadająca na składniki faktycznie zjedzone w tym tygodniu; różnica (${money(totalPacks - totalUsed)}) to resztki, które zostaną w domu.
-      Ceny są przykładowe – popraw je w zakładce „Produkty i ceny”.</p>`
+      ${estCount ? `<b>${estCount} z ${rows.length}</b> pozycji ma cenę szacunkową (≈ szac.) – podaj cenę z paragonu w zakładce „Produkty i ceny”.` : 'Wszystkie ceny na liście pochodzą z podanych źródeł.'}</p>`
       : '<p class="note">Jadłospis jest pusty – wybierz posiłki w zakładce „Jadłospis”.</p>'}
     </div>`;
 
@@ -438,6 +445,7 @@ function renderProducts() {
       <td class="num"><input type="number" min="0.01" step="any" data-i="${i}" data-f="pack" value="${p.pack}"></td>
       <td class="num"><input type="number" min="0" step="0.01" data-i="${i}" data-f="price" value="${p.price}"></td>
       <td class="num note">${unitPrice(p)}</td>
+      <td><input type="text" class="src" data-i="${i}" data-f="src" value="${esc(p.src || '')}" placeholder="np. Lidl, paragon 05.12.2026">${isEstimate(p) ? '<span class="est">≈</span>' : ''}</td>
       <td class="num note">${usage(p.id)}</td>
       <td><button class="btn icon danger del-product" data-i="${i}" title="Usuń">✕</button></td>
     </tr>`).join('');
@@ -447,10 +455,11 @@ function renderProducts() {
       <div class="toolbar">
         <button class="btn primary" id="btnAddProduct">+ Dodaj produkt</button>
         <button class="btn danger" id="btnReset">Przywróć dane przykładowe</button>
-        <span class="hint">Zmiany zapisują się automatycznie w przeglądarce</span>
+        <span class="hint">Sprawdzone ceny: <b>${state.products.filter(p => !isEstimate(p)).length} z ${state.products.length}</b> · zmiany zapisują się automatycznie</span>
       </div>
+      <p class="note">Wpisując cenę z paragonu, uzupełnij „Źródło ceny” (sklep i data). Puste pole lub „szacunek” = cena szacunkowa.</p>
       <div class="scroll"><table class="products">
-        <thead><tr><th>Produkt</th><th>Kategoria</th><th>Jedn.</th><th class="num">Opakowanie</th><th class="num">Cena opak. (zł)</th><th class="num">Cena jedn.</th><th class="num">W przepisach</th><th></th></tr></thead>
+        <thead><tr><th>Produkt</th><th>Kategoria</th><th>Jedn.</th><th class="num">Opakowanie</th><th class="num">Cena opak. (zł)</th><th class="num">Cena jedn.</th><th>Źródło ceny</th><th class="num">W przepisach</th><th></th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
     </div>`;
@@ -461,6 +470,8 @@ function renderProducts() {
       const v = parseFloat(el.value);
       if (!(v >= 0) || (f === 'pack' && v === 0)) { el.value = p[f]; return; }
       p[f] = v;
+    } else if (f === 'src') {
+      p.src = el.value.trim();
     } else {
       p[f] = el.value.trim() || p[f];
     }
@@ -474,7 +485,7 @@ function renderProducts() {
     commit();
   });
   document.getElementById('btnAddProduct').onclick = () => {
-    state.products.push({ id: uid('p'), name: 'Nowy produkt', cat: 'Spiżarnia', unit: 'g', pack: 1000, price: 10 });
+    state.products.push({ id: uid('p'), name: 'Nowy produkt', cat: 'Spiżarnia', unit: 'g', pack: 1000, price: 10, src: EST });
     commit();
     const inputs = document.querySelectorAll('#tab-products input[data-f=name]');
     inputs[inputs.length - 1].select();
