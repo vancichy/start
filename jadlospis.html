@@ -639,10 +639,12 @@ function renderProducts() {
     commit();
   });
   document.getElementById('btnAddProduct').onclick = () => {
-    state.products.push({ id: uid('p'), name: 'Nowy produkt', cat: 'Spiżarnia', unit: 'g', pack: 1000, price: 10, src: EST, limit: null });
+    // nowy produkt na górze listy, tuż pod przyciskiem
+    state.products.unshift({ id: uid('p'), name: 'Nowy produkt', cat: 'Spiżarnia', unit: 'g', pack: 1000, price: 10, src: EST, limit: null });
     commit();
-    const inputs = document.querySelectorAll('#tab-products input[data-f=name]');
-    inputs[inputs.length - 1].select();
+    const first = document.querySelector('#tab-products input[data-f=name]');
+    first.scrollIntoView({ block: 'center' });
+    first.select();
   };
   document.getElementById('btnReset').onclick = () => {
     if (!confirm('Przywrócić przykładowe produkty, ceny i przepisy? Twoje zmiany zostaną utracone.')) return;
