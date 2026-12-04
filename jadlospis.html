@@ -136,6 +136,33 @@
   #pocket .cut.v { left: 105mm; top: 0; height: 148.5mm; border-left-width: .3mm; }
   #pocket .cut.h { top: 148.5mm; left: 0; width: 105mm; border-top-width: .3mm; }
   #pocket .lbl { position: absolute; left: 108mm; top: 4mm; font-size: 8pt; color: #999; }
+
+  /* ===== Okno dialogowe w stronie (zamiast alert/confirm/prompt) ===== */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+  .modal .box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(520px, 100%); max-height: 90vh; overflow: auto; }
+  .modal .box p { margin: 0 0 14px; }
+  .modal textarea { width: 100%; min-height: 180px; background: var(--field); color: var(--ink); border: 1px solid var(--field-line); border-radius: 7px; padding: 8px; font: 12px/1.4 ui-monospace, Menlo, monospace; margin-bottom: 12px; }
+  .modal .toolbar { justify-content: flex-end; margin: 0; }
+  .sync { font-size: 12px; color: var(--muted); }
+  .sync.err { color: var(--danger); }
+  #tab-shop tbody tr:not(.cat-row) { cursor: pointer; }
+  .mob-only { display: none; }
+
+  /* ===== Telefon: uproszczona lista zakupów ===== */
+  @media (max-width: 640px) {
+    header { padding: 10px 14px; gap: 8px 14px; }
+    header h1 { font-size: 17px; }
+    .summary { gap: 12px; } .summary b { font-size: 15px; }
+    nav { padding: 0 8px; } nav button { padding: 10px 9px; }
+    main { padding: 10px; }
+    .card { padding: 12px; border-radius: 8px; }
+    #tab-shop .c-need, #tab-shop .c-cost, #tab-shop .c-used, #tab-shop tfoot, #tab-shop .desk-only { display: none; }
+    #tab-shop .mob-only { display: block; }
+    #tab-shop table { font-size: 17px; }
+    #tab-shop td { padding-top: 11px; padding-bottom: 11px; }
+    #tab-shop .bought-cb { width: 26px; height: 26px; }
+    #tab-shop .est { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -146,6 +173,7 @@
     <div>Koszt zakupów<b id="sumPacks">–</b></div>
     <div>Na osobę / dzień<b id="sumPerson">–</b></div>
   </div>
+  <span id="syncStatus" class="sync"></span>
 </header>
 <nav>
   <button data-tab="plan" class="active">Jadłospis</button>
@@ -160,12 +188,15 @@
   <section id="tab-recipes" class="hidden"></section>
 </main>
 <div id="pocket" aria-hidden="true"></div>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="box"><div id="modalBody"></div><div class="toolbar" id="modalBtns"></div></div></div>
 
 <script>
 'use strict';
 
 /* ================= Stałe ================= */
 const STORAGE_KEY = 'jadlospis-v1';
+// strona osadzona w ramce (np. claude.ai): drukowanie i okno udostępniania są tam zablokowane
+const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const DAYS = ['Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota', 'Niedziela'];
 const MEALS = [
   { key: 'sniadanie', label: 'Śniadanie' },
@@ -296,7 +327,7 @@ const DEFAULT_RECIPES = [
 /* ================= Stan ================= */
 const emptyPlan = () => DAYS.map(() => MEALS.map(() => []));
 let state = load();
-let ui = { tab: 'plan', editingRecipe: null, bought: {}, adding: null };
+let ui = { tab: 'plan', editingRecipe: null, adding: null, hideBought: false };
 
 function freshState() {
   return {
@@ -306,12 +337,22 @@ function freshState() {
     dishCount: { ...DEFAULT_DISH_COUNT },
     dataVersion: DATA_VERSION,
     plan: emptyPlan(),
+    bought: {},
   };
 }
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORAGE_KEY));
+  let s = null;
+  try { s = migrate(JSON.parse(localStorage.getItem(STORAGE_KEY))); } catch (e) { /* brak dostępu / uszkodzone dane */ }
+  if (s) return s;
+  s = freshState();
+  s.plan = randomPlan(s);
+  return s;
+}
+/* Sprawdza i uaktualnia zapisane dane (z pamięci przeglądarki, chmury albo importu). Zwraca null, gdy to nie są dane jadłospisu. */
+function migrate(s) {
+  {
     if (s && Array.isArray(s.products) && Array.isArray(s.recipes) && Array.isArray(s.plan)) {
+      if (!s.bought || typeof s.bought !== 'object') s.bought = {};
       // migracja ze starej wersji (jedna liczba osób na cały tydzień)
       if (!Array.isArray(s.dayPersons) || s.dayPersons.length !== DAYS.length) s.dayPersons = DEFAULT_DAY_PERSONS.slice();
       delete s.persons;
@@ -349,12 +390,110 @@ function load() {
       s.dataVersion = DATA_VERSION;
       return s;
     }
-  } catch (e) { /* uszkodzone dane – start od nowa */ }
-  const s = freshState();
-  s.plan = randomPlan(s);
-  return s;
+  }
+  return null;
 }
-function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* np. brak pamięci przeglądarki */ }
+  cloudSave();
+}
+
+/* ================= Chmura (prywatna strona claude.ai) =================
+   Na stronie opublikowanej w claude.ai dane trzymamy w prywatnym miejscu użytkownika
+   (data/users/<id>/jadlospis) – ten sam stan na Macu i iPhonie. Plik otwarty z dysku działa jak dotąd. */
+const cloud = { ref: null, lastJson: null, writing: false, again: false, timer: null };
+function setSync(text, err = false) {
+  const el = document.getElementById('syncStatus');
+  el.textContent = text; el.classList.toggle('err', err);
+}
+function cloudSave() {
+  if (!cloud.ref) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(cloudFlush, 700); // seria zmian = jeden zapis
+}
+async function cloudFlush() {
+  if (!cloud.ref) return;
+  if (cloud.writing) { cloud.again = true; return; } // jeden zapis naraz
+  const json = JSON.stringify(state);
+  if (json === cloud.lastJson) return;
+  cloud.writing = true; setSync('☁ Zapisywanie…');
+  try {
+    await cloud.ref.set({ state: json });
+    cloud.lastJson = json; setSync('☁ Zapisane');
+  } catch (e) {
+    setSync(e && e.code === 'quota_exceeded' ? '⚠ Brak miejsca w chmurze' : '⚠ Nie zapisano w chmurze – zmiany są tylko na tym urządzeniu', true);
+  } finally {
+    cloud.writing = false;
+    if (cloud.again) { cloud.again = false; cloudFlush(); }
+  }
+}
+function applyRemote(json) {
+  if (json === cloud.lastJson || json === JSON.stringify(state)) { cloud.lastJson = json; return; }
+  let s = null; try { s = migrate(JSON.parse(json)); } catch (e) { s = null; }
+  if (!s) return;
+  cloud.lastJson = json;
+  state = s;
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* bez pamięci lokalnej */ }
+  const a = document.activeElement; // nie przerywaj pisania w polu
+  if (a && a.closest && a.closest('main') && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) { cloud.deferred = true; return; }
+  render();
+}
+async function initCloud() {
+  if (!window.claude || typeof window.claude.use !== 'function') return; // plik z dysku
+  setSync('☁ Łączenie…');
+  let db = null, id = null;
+  try {
+    const [d, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    db = d; id = d && user ? await user.id() : null;
+  } catch (e) { db = null; }
+  if (!db || !id) { setSync('Zapis tylko na tym urządzeniu'); return; }
+  const ref = db.collection('data/users/' + id).doc('jadlospis');
+  const slow = setTimeout(() => setSync('⚠ Chmura nie odpowiada – dane mogą być nieaktualne', true), 10000);
+  try {
+    const snap = await ref.get();
+    clearTimeout(slow);
+    cloud.ref = ref;
+    if (snap.exists && typeof snap.data().state === 'string') { applyRemote(snap.data().state); setSync('☁ Zsynchronizowano'); }
+    else { await cloudFlush(); } // pierwszy raz: zapisz bieżące dane
+  } catch (e) {
+    clearTimeout(slow);
+    setSync('⚠ Brak połączenia z chmurą – zapis tylko na tym urządzeniu', true);
+    return;
+  }
+  // zmiany z drugiego urządzenia na żywo (subskrypcja raz)
+  ref.onSnapshot(snap => {
+    if (snap.metadata.hasPendingWrites || !snap.exists) return;
+    const json = snap.data().state;
+    if (typeof json === 'string') applyRemote(json);
+  }, () => setSync('⚠ Synchronizacja przerwana – odśwież stronę', true));
+}
+document.addEventListener('focusout', () => setTimeout(() => {
+  if (cloud.deferred && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))) { cloud.deferred = false; render(); }
+}, 0));
+
+/* ================= Okna dialogowe w stronie =================
+   W ramce claude.ai alert/confirm/prompt są blokowane, więc własne okno. */
+function dialog(html, buttons, text) {
+  const modal = document.getElementById('modal'), body = document.getElementById('modalBody'), btns = document.getElementById('modalBtns');
+  body.innerHTML = `<p>${html}</p>` + (text !== undefined ? '<textarea id="modalText" spellcheck="false"></textarea>' : '');
+  const ta = document.getElementById('modalText');
+  if (ta) ta.value = text;
+  btns.innerHTML = buttons.map((b, i) => `<button class="btn ${b.cls || ''}" data-i="${i}">${b.label}</button>`).join('');
+  modal.classList.remove('hidden');
+  return new Promise(resolve => {
+    const close = v => { modal.classList.add('hidden'); document.removeEventListener('keydown', key); resolve(v); };
+    const key = e => { if (e.key === 'Escape') close(null); };
+    document.addEventListener('keydown', key);
+    btns.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const def = buttons[+b.dataset.i];
+      if (def.action) return def.action(ta, b);
+      close(def.value === 'text' ? ta.value : def.value);
+    });
+    (ta || btns.querySelector('.primary, .danger') || btns.querySelector('button')).focus();
+  });
+}
+const ask = (html, ok = 'OK', danger = false) => dialog(html, [{ label: 'Anuluj', value: false }, { label: ok, value: true, cls: danger ? 'danger' : 'primary' }]);
+const notify = html => dialog(html, [{ label: 'OK', value: true, cls: 'primary' }]);
 
 /* ================= Logika ================= */
 const productById = id => state.products.find(p => p.id === id);
@@ -599,8 +738,8 @@ function renderPlan() {
     state.dishCount[inp.dataset.meal] = Math.min(MAX_DISHES, Math.max(1, Math.round(+inp.value) || 1)); commit();
   });
   document.getElementById('btnRandom').onclick = () => { state.plan = randomPlan(); commit(); };
-  document.getElementById('btnClear').onclick = () => {
-    if (confirm('Wyczyścić cały jadłospis?')) { state.plan = emptyPlan(); commit(); }
+  document.getElementById('btnClear').onclick = async () => {
+    if (await ask('Wyczyścić cały jadłospis?', 'Wyczyść', true)) { state.plan = emptyPlan(); commit(); }
   };
   document.querySelectorAll('.dish-input').forEach(attachDishSearch);
   document.querySelectorAll('.del-dish').forEach(btn => btn.onclick = () => {
@@ -626,7 +765,7 @@ function renderPlan() {
       }
     }));
     commit();
-    if (left) alert(`Usunięto ${left} ${plural(left, 'danie', 'dania', 'dań')} – zabrakło dozwolonych przepisów do podmiany.`);
+    if (left) notify(`Usunięto ${left} ${plural(left, 'danie', 'dania', 'dań')} – zabrakło dozwolonych przepisów do podmiany.`);
   };
   document.querySelectorAll('.reroll').forEach(btn => btn.onclick = () => {
     const d = +btn.dataset.d, mi = +btn.dataset.m, cell = cellOf(btn);
@@ -648,7 +787,7 @@ function renderPlan() {
    W Notatkach: zaznacz wszystko → lista kontrolna, a produkty dostaną kółka do odhaczania. */
 function phoneText() {
   const { rows } = shoppingList();
-  const todo = rows.filter(r => !ui.bought[r.p.id]);
+  const todo = rows.filter(r => !state.bought[r.p.id]);
   if (!todo.length) return '';
   const line = r => `${r.p.name.replace(/\s*\(.*?\)/g, '')} – ${r.packs}×${qtyFmt(r.p.pack, r.p.unit)}`;
   let last = null; const out = [`Zakupy – 7 dni (${personsSummary()})`];
@@ -676,13 +815,13 @@ async function sendToPhone() {
     } catch (e) { if (e.name === 'AbortError') return; /* inny błąd → kopiowanie */ }
   }
   if (await copyText(text)) show('✔ Ta przeglądarka nie obsługuje udostępniania – skopiowano listę do schowka. Wklej ją np. w Notatkach.');
-  else prompt('Skopiuj listę (Cmd+C):', text);
+  else dialog('Skopiuj listę (zaznacz tekst i skopiuj):', [{ label: 'Zamknij', value: true, cls: 'primary' }], text);
 }
 
 /* Kieszonkowa lista do wydruku (A6). Pomija pozycje odhaczone na liście (np. już w domu). */
 function renderPocket() {
   const { rows } = shoppingList();
-  const todo = rows.filter(r => !ui.bought[r.p.id]);
+  const todo = rows.filter(r => !state.bought[r.p.id]);
   const todoCost = todo.reduce((sum, r) => sum + r.costPacks, 0);
   const short = { 'Nabiał i jajka': 'Nabiał' };
   let last = null, lines = 0;
@@ -710,18 +849,20 @@ function renderPocket() {
 function renderShop() {
   const { rows, totalPacks, totalUsed } = shoppingList();
   const estCount = rows.filter(r => isEstimate(r.p)).length;
+  const boughtCount = rows.filter(r => state.bought[r.p.id]).length;
+  const left = rows.filter(r => !state.bought[r.p.id]);
   let lastCat = null;
-  const body = rows.map(r => {
+  const body = rows.filter(r => !(ui.hideBought && state.bought[r.p.id])).map(r => {
     let head = '';
     if (r.p.cat !== lastCat) { lastCat = r.p.cat; head = `<tr class="cat-row"><td colspan="6">${esc(r.p.cat)}</td></tr>`; }
-    const bought = ui.bought[r.p.id];
-    return head + `<tr class="${bought ? 'bought' : ''}">
+    const bought = !!state.bought[r.p.id];
+    return head + `<tr class="${bought ? 'bought' : ''}" data-id="${esc(r.p.id)}">
       <td class="no-print"><input type="checkbox" class="bought-cb" data-id="${esc(r.p.id)}" ${bought ? 'checked' : ''}></td>
       <td>${esc(r.p.name)}${isEstimate(r.p) ? '<span class="est" title="Cena szacunkowa – brak paragonu">≈ szac.</span>' : ''}</td>
-      <td class="num">${qtyFmt(r.qty, r.p.unit)}</td>
+      <td class="num c-need">${qtyFmt(r.qty, r.p.unit)}</td>
       <td class="num">${r.packs} × ${qtyFmt(r.p.pack, r.p.unit)}</td>
-      <td class="num">${money(r.costPacks)}</td>
-      <td class="num">${money(r.costUsed)}</td>
+      <td class="num c-cost">${money(r.costPacks)}</td>
+      <td class="num c-used">${money(r.costUsed)}</td>
     </tr>`;
   }).join('');
 
@@ -729,25 +870,38 @@ function renderShop() {
     <div class="card">
       <div class="toolbar">
         <button class="btn" id="btnPhone" title="Udostępnij listę: Notatki, Przypomnienia, Wiadomości, AirDrop…">📱 Na telefon</button>
-        <button class="btn" id="btnPrint" title="Kieszonkowa lista A6 (ćwiartka kartki A4), bez odhaczonych pozycji">🖨️ Drukuj (kieszonkowa A6)</button>
-        <span class="hint">Lista na 7 dni – ${personsSummary()}</span>
+        ${IN_FRAME ? '' : '<button class="btn" id="btnPrint" title="Kieszonkowa lista A6 (ćwiartka kartki A4), bez odhaczonych pozycji">🖨️ Drukuj (kieszonkowa A6)</button>'}
+        <button class="btn" id="btnHideBought">${ui.hideBought ? '👁 Pokaż kupione' : '🙈 Ukryj kupione'}</button>
+        ${boughtCount ? `<button class="btn" id="btnUncheck">↺ Odznacz wszystko (${boughtCount})</button>` : ''}
+        <span class="hint desk-only">Lista na 7 dni – ${personsSummary()}</span>
       </div>
       <div id="phoneMsg" class="phone-msg hidden"></div>
       <h2>Lista zakupów</h2>
+      ${rows.length ? `<p class="note mob-only">Zostało <b>${left.length}</b> z ${rows.length} poz. · ok. <b>${money(left.reduce((x, r) => x + r.costPacks, 0))}</b> · stuknij pozycję, aby odhaczyć</p>` : ''}
       ${rows.length ? `<div class="scroll"><table>
-        <thead><tr><th class="no-print"></th><th>Produkt</th><th class="num">Potrzeba</th><th class="num">Do kupienia</th><th class="num">Koszt zakupu</th><th class="num">Wartość zużyta</th></tr></thead>
+        <thead><tr><th class="no-print"></th><th>Produkt</th><th class="num c-need">Potrzeba</th><th class="num">Do kupienia</th><th class="num c-cost">Koszt zakupu</th><th class="num c-used">Wartość zużyta</th></tr></thead>
         <tbody>${body}</tbody>
         <tfoot><tr><td class="no-print"></td><td colspan="3">Razem</td><td class="num">${money(totalPacks)}</td><td class="num">${money(totalUsed)}</td></tr></tfoot>
       </table></div>
-      <p class="note"><b>Koszt zakupu</b> – cena pełnych opakowań, które trzeba kupić (to zapłacisz w sklepie).
+      <p class="note desk-only"><b>Koszt zakupu</b> – cena pełnych opakowań, które trzeba kupić (to zapłacisz w sklepie).
       <b>Wartość zużyta</b> – część kosztu przypadająca na składniki faktycznie zjedzone w tym tygodniu; różnica (${money(totalPacks - totalUsed)}) to resztki, które zostaną w domu.
       ${estCount ? `<b>${estCount} z ${rows.length}</b> pozycji ma cenę szacunkową (≈ szac.) – podaj cenę z paragonu w zakładce „Produkty i ceny”.` : 'Wszystkie ceny na liście pochodzą z podanych źródeł.'}</p>`
       : '<p class="note">Jadłospis jest pusty – wybierz posiłki w zakładce „Jadłospis”.</p>'}
     </div>`;
 
-  document.querySelectorAll('.bought-cb').forEach(cb => cb.onchange = () => { ui.bought[cb.dataset.id] = cb.checked; renderShop(); });
+  const setBought = (id, on) => { if (on) state.bought[id] = true; else delete state.bought[id]; commit(); };
+  document.querySelectorAll('.bought-cb').forEach(cb => cb.onchange = () => setBought(cb.dataset.id, cb.checked));
+  // na telefonie wygodniej stuknąć cały wiersz niż małe pole
+  document.querySelectorAll('#tab-shop tbody tr[data-id]').forEach(tr => tr.onclick = e => {
+    if (e.target.closest('input')) return;
+    setBought(tr.dataset.id, !state.bought[tr.dataset.id]);
+  });
   document.getElementById('btnPhone').onclick = () => sendToPhone();
-  document.getElementById('btnPrint').onclick = () => { renderPocket(); window.print(); };
+  const pr = document.getElementById('btnPrint');
+  if (pr) pr.onclick = () => { renderPocket(); window.print(); };
+  document.getElementById('btnHideBought').onclick = () => { ui.hideBought = !ui.hideBought; renderShop(); };
+  const un = document.getElementById('btnUncheck');
+  if (un) un.onclick = async () => { if (await ask('Odznaczyć wszystkie kupione pozycje?', 'Odznacz')) { state.bought = {}; commit(); } };
 }
 
 function renderProducts() {
@@ -770,6 +924,8 @@ function renderProducts() {
       <div class="toolbar">
         <button class="btn primary" id="btnAddProduct">+ Dodaj produkt</button>
         <button class="btn danger" id="btnReset">Przywróć dane przykładowe</button>
+        <button class="btn" id="btnExport" title="Skopiuj wszystkie dane jako tekst">📤 Kopia danych</button>
+        <button class="btn" id="btnImport" title="Wklej dane skopiowane z innej wersji aplikacji">📥 Wczytaj dane</button>
         <span class="hint">Sprawdzone ceny: <b>${state.products.filter(p => !isEstimate(p)).length} z ${state.products.length}</b> · zmiany zapisują się automatycznie</span>
       </div>
       <p class="note">Wpisując cenę z paragonu, uzupełnij „Źródło ceny” (sklep i data). Puste pole lub „szacunek” = cena szacunkowa.<br>
@@ -797,9 +953,9 @@ function renderProducts() {
     }
     commit();
   });
-  document.querySelectorAll('.del-product').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.del-product').forEach(b => b.onclick = async () => {
     const p = state.products[+b.dataset.i], n = usage(p.id);
-    if (!confirm(n ? `„${p.name}” występuje w ${n} przepisach – zostanie z nich usunięty. Kontynuować?` : `Usunąć „${p.name}”?`)) return;
+    if (!await ask(esc(n ? `„${p.name}” występuje w ${n} przepisach – zostanie z nich usunięty. Kontynuować?` : `Usunąć „${p.name}”?`), 'Usuń', true)) return;
     state.recipes.forEach(r => r.ings = r.ings.filter(i => i.product !== p.id));
     state.products.splice(+b.dataset.i, 1);
     commit();
@@ -812,11 +968,24 @@ function renderProducts() {
     first.scrollIntoView({ block: 'center' });
     first.select();
   };
-  document.getElementById('btnReset').onclick = () => {
-    if (!confirm('Przywrócić przykładowe produkty, ceny i przepisy? Twoje zmiany zostaną utracone.')) return;
+  document.getElementById('btnReset').onclick = async () => {
+    if (!await ask('Przywrócić przykładowe produkty, ceny i przepisy? Twoje zmiany zostaną utracone.', 'Przywróć', true)) return;
     const dayPersons = state.dayPersons;
-    state = freshState(); state.dayPersons = dayPersons; state.plan = randomPlan(); ui.bought = {};
+    state = freshState(); state.dayPersons = dayPersons; state.plan = randomPlan();
     commit();
+  };
+  document.getElementById('btnExport').onclick = () => dialog(
+    'Kopia wszystkich danych (produkty, ceny, przepisy, jadłospis). Skopiuj ten tekst i wklej przez „Wczytaj dane” w innej wersji aplikacji.',
+    [{ label: 'Kopiuj', cls: 'primary', action: async (ta, btn) => { ta.select(); btn.textContent = (await copyText(ta.value)) ? '✔ Skopiowano' : 'Zaznaczono – skopiuj ręcznie'; } },
+     { label: 'Zamknij', value: true }], JSON.stringify(state));
+  document.getElementById('btnImport').onclick = async () => {
+    const txt = await dialog('Wklej tutaj tekst skopiowany przez „Kopia danych”. <b>Zastąpi</b> on obecne produkty, ceny, przepisy i jadłospis.',
+      [{ label: 'Anuluj', value: null }, { label: 'Wczytaj', value: 'text', cls: 'danger' }], '');
+    if (!txt) return;
+    let s = null; try { s = migrate(JSON.parse(txt)); } catch (e) { s = null; }
+    if (!s) return notify('To nie wygląda na dane jadłospisu – nic nie zmieniono.');
+    state = s; commit();
+    notify('✔ Wczytano dane.');
   };
 }
 
@@ -874,9 +1043,9 @@ function renderRecipes() {
   document.querySelectorAll('.edit-recipe').forEach(b => b.onclick = () => {
     ui.editingRecipe = structuredClone(recipeById(b.dataset.id)); renderRecipes(); window.scrollTo(0, 0);
   });
-  document.querySelectorAll('.del-recipe').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.del-recipe').forEach(b => b.onclick = async () => {
     const r = recipeById(b.dataset.id);
-    if (!confirm(`Usunąć przepis „${r.name}”? Zniknie też z jadłospisu.`)) return;
+    if (!await ask(esc(`Usunąć przepis „${r.name}”? Zniknie też z jadłospisu.`), 'Usuń', true)) return;
     state.recipes = state.recipes.filter(x => x.id !== r.id);
     state.plan = state.plan.map(day => day.map(cell => cell.filter(id => id !== r.id)));
     commit();
@@ -896,8 +1065,8 @@ function renderRecipes() {
     syncForm();
     edit.name = edit.name.trim();
     edit.ings = edit.ings.filter(i => i.product && i.qty > 0);
-    if (!edit.name) return alert('Podaj nazwę potrawy.');
-    if (!edit.ings.length) return alert('Dodaj co najmniej jeden składnik z ilością większą od zera.');
+    if (!edit.name) return notify('Podaj nazwę potrawy.');
+    if (!edit.ings.length) return notify('Dodaj co najmniej jeden składnik z ilością większą od zera.');
     if (edit.id) {
       const idx = state.recipes.findIndex(r => r.id === edit.id);
       state.recipes[idx] = edit; // danie zostaje w jadłospisie także po zmianie typu posiłku
@@ -923,6 +1092,7 @@ document.getElementById('homeLink').onclick = e => {
 };
 save();
 render();
+initCloud();
 </script>
 </body>
 </html>
