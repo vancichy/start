@@ -79,6 +79,14 @@
   .warn-bar { background: #3a1d1b; color: #ffcfc8; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .products input.limit { width: 70px; text-align: right; }
   .phone-msg { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
+  .dish-input { flex: 1; min-width: 0; text-overflow: ellipsis; cursor: pointer; }
+  .dish-input:focus { cursor: text; }
+  .dish-menu { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--field-line); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.45); padding: 4px; max-height: 340px; overflow-y: auto; }
+  .dm-item { display: flex; justify-content: space-between; gap: 14px; padding: 6px 9px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+  .dm-item small { color: var(--muted); }
+  .dm-item.active, .dm-item:hover { background: var(--accent-soft); color: var(--accent); }
+  .dm-item.off { opacity: .5; cursor: not-allowed; }
+  .dm-empty { padding: 8px 10px; color: var(--muted); max-width: 320px; white-space: normal; }
   .hidden { display: none !important; }
   header h1 { color: #fff; }
   #homeLink { color: inherit; text-decoration: none; border-radius: 6px; }
@@ -171,7 +179,8 @@ const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd:
 const MAX_PERSONS = 30;
 const MAX_DISHES = 4;
 const DEFAULT_DISH_COUNT = { sniadanie: 1, obiad: 1, kolacja: 1 }; // ile dań losować do posiłku
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
+const RECIPES_NEW_V4 = ['r-golabki', 'r-zurek'], RECIPES_CHANGED_V4 = ['r-bigos'];
 const RECIPES_CHANGED_V3 = ['r-nalesniki', 'r-mielone', 'r-kasza', 'r-pomidorowa', 'r-placki', 'r-schabowy', 'r-tortilla'];
 
 /* ================= Dane domyślne =================
@@ -221,6 +230,8 @@ const DEFAULT_PRODUCTS = [
   P('dorsz', 'Filet z dorsza (mrożony)', 'Mięso i ryby', 'g', 400, 22.00),
   P('schab', 'Schab bez kości', 'Mięso i ryby', 'g', 1000, 26.00),
   P('rosolowa', 'Porcja rosołowa z kurczaka', 'Mięso i ryby', 'g', 1000, 12.00),
+  P('lopatka', 'Łopatka wieprzowa', 'Mięso i ryby', 'g', 1000, 22.00),
+  P('biala-kielbasa', 'Biała kiełbasa surowa', 'Mięso i ryby', 'g', 500, 14.00),
 
   P('chleb', 'Chleb', 'Pieczywo i zboża', 'g', 500, 6.00),
   P('tortilla', 'Tortille (opak. 6)', 'Pieczywo i zboża', 'szt', 6, 9.00),
@@ -236,6 +247,11 @@ const DEFAULT_PRODUCTS = [
   P('kukurydza', 'Kukurydza (puszka)', 'Spiżarnia', 'g', 400, 4.50),
   P('olej', 'Olej rzepakowy', 'Spiżarnia', 'ml', 1000, 9.00),
   P('miod', 'Miód', 'Spiżarnia', 'g', 400, 22.00),
+  P('zakwas', 'Zakwas na żurek', 'Spiżarnia', 'ml', 500, 4.50),
+  P('koncentrat', 'Koncentrat pomidorowy', 'Spiżarnia', 'g', 200, 4.00),
+  P('sliwki', 'Śliwki suszone', 'Spiżarnia', 'g', 200, 9.00),
+  P('grzyby', 'Grzyby suszone', 'Spiżarnia', 'g', 20, 10.00),
+  P('majeranek', 'Majeranek', 'Spiżarnia', 'g', 8, 2.50),
 ];
 
 /* Ilości składników na 1 porcję (1 osobę). */
@@ -253,12 +269,17 @@ const DEFAULT_RECIPES = [
   R('r-kurczak-ryz', 'Kurczak z ryżem i brokułem', 'obiad', { kurczak: 150, ryz: 80, brokul: 150, czosnek: 1, olej: 10 }),
   R('r-mielone', 'Kotlety mielone z ziemniakami i sałatką z ogórków', 'obiad', { mielone: 150, jajka: 0.25, cebula: 30, chleb: 20, ziemniaki: 250, ogorek: 150, olej: 20 }),
   R('r-dorsz', 'Pieczony dorsz z ziemniakami i marchewką', 'obiad', { dorsz: 150, ziemniaki: 250, marchew: 150, maslo: 10, olej: 10 }),
-  R('r-bigos', 'Bigos z pieczywem', 'obiad', { kapusta: 250, kielbasa: 80, boczek: 30, cebula: 50, pieczarki: 50, chleb: 80 }),
+  /* Bigos: kapusta kiszona + biała, trzy rodzaje mięsa, suszone grzyby i śliwki, koncentrat, majeranek. */
+  R('r-bigos', 'Bigos z pieczywem', 'obiad', { kapusta: 200, 'kapusta-biala': 100, lopatka: 70, kielbasa: 60, boczek: 30, cebula: 40, grzyby: 3, sliwki: 15, koncentrat: 15, majeranek: 0.5, olej: 5, chleb: 80 }),
   R('r-kasza', 'Kasza gryczana z sosem pieczarkowym', 'obiad', { kasza: 80, pieczarki: 150, cebula: 50, maka: 10, olej: 15 }),
   R('r-pomidorowa', 'Zupa pomidorowa z makaronem', 'obiad', { passata: 250, makaron: 50, marchew: 50, cebula: 30, kurczak: 50 }),
   R('r-placki', 'Placki ziemniaczane z surówką z marchewki', 'obiad', { ziemniaki: 300, jajka: 0.5, maka: 30, cebula: 30, olej: 30, marchew: 100, jablko: 50 }),
   R('r-rosol', 'Rosół z makaronem', 'obiad', { rosolowa: 200, marchew: 80, pietruszka: 40, seler: 30, cebula: 30, makaron: 40 }),
   R('r-schabowy', 'Kotlet schabowy z ziemniakami i surówką z kapusty', 'obiad', { schab: 150, jajka: 0.5, maka: 15, 'bulka-tarta': 25, olej: 25, ziemniaki: 250, 'kapusta-biala': 120, marchew: 30 }),
+  /* Gołąbki, porcja ~3 szt.: liście kapusty, farsz mięsno-ryżowy, sos pomidorowy. */
+  R('r-golabki', 'Gołąbki w sosie pomidorowym', 'obiad', { 'kapusta-biala': 250, mielone: 120, ryz: 30, cebula: 30, jajka: 0.15, passata: 150, olej: 5 }),
+  /* Żurek bez śmietany (wykluczona): zakwas, biała kiełbasa, boczek, ziemniaki, jajko, majeranek. */
+  R('r-zurek', 'Żurek z białą kiełbasą i jajkiem', 'obiad', { zakwas: 125, 'biala-kielbasa': 80, boczek: 20, ziemniaki: 150, jajka: 1, cebula: 30, czosnek: 1, majeranek: 0.5 }),
   /* Pierogi ruskie, porcja ~10 szt. Farsz ziemniaki:twaróg 2:1 (typowa proporcja), ciasto: mąka, mleko, jajko, olej. */
   R('r-ruskie', 'Pierogi ruskie z cebulką', 'obiad', { maka: 100, mleko: 35, jajka: 0.17, ziemniaki: 170, twarog: 85, cebula: 70, olej: 15 }),
   R('r-chili', 'Chili con carne z ryżem', 'obiad', { mielone: 120, fasola: 100, kukurydza: 50, passata: 100, papryka: 80, cebula: 40, czosnek: 1, ryz: 70 }),
@@ -275,7 +296,7 @@ const DEFAULT_RECIPES = [
 /* ================= Stan ================= */
 const emptyPlan = () => DAYS.map(() => MEALS.map(() => []));
 let state = load();
-let ui = { tab: 'plan', editingRecipe: null, bought: {} };
+let ui = { tab: 'plan', editingRecipe: null, bought: {}, adding: null };
 
 function freshState() {
   return {
@@ -313,6 +334,17 @@ function load() {
         });
         const rids = new Set(s.recipes.map(r => r.id));
         DEFAULT_RECIPES.filter(r => !rids.has(r.id)).forEach(r => s.recipes.push(structuredClone(r)));
+      }
+      // wersja 4: gołąbki, żurek, pełniejszy bigos (+ potrzebne produkty)
+      if ((s.dataVersion || 1) < 4) {
+        const pids = new Set(s.products.map(p => p.id));
+        DEFAULT_PRODUCTS.filter(p => !pids.has(p.id)).forEach(p => s.products.push(structuredClone(p)));
+        RECIPES_CHANGED_V4.forEach(id => {
+          const i = s.recipes.findIndex(r => r.id === id), def = DEFAULT_RECIPES.find(r => r.id === id);
+          if (i >= 0 && def) s.recipes[i] = structuredClone(def);
+        });
+        const rids = new Set(s.recipes.map(r => r.id));
+        DEFAULT_RECIPES.filter(r => RECIPES_NEW_V4.includes(r.id) && !rids.has(r.id)).forEach(r => s.recipes.push(structuredClone(r)));
       }
       s.dataVersion = DATA_VERSION;
       return s;
@@ -447,21 +479,62 @@ function plural(n, one, few, many) {
   const d = n % 10, dd = n % 100;
   return d >= 2 && d <= 4 && !(dd >= 12 && dd <= 14) ? few : many;
 }
+/* ===== Wyszukiwanie dania po nazwie (pole w komórce posiłku) ===== */
+const norm = t => t.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const MEAL_LABEL = Object.fromEntries(MEALS.map(m => [m.key, m.label]));
+let dishMenu = null;
+function dishMatches(query, mealKey, exclude) {
+  const q = norm(query.trim());
+  return state.recipes
+    .filter(r => !exclude.includes(r.id) && (!q || norm(r.name).split(/\s+/).some(w => w.startsWith(q)) || norm(r.name).includes(q)))
+    .map(r => ({ r, ok: isAllowed(r), own: r.type === mealKey, starts: norm(r.name).startsWith(q) }))
+    .sort((a, b) => b.ok - a.ok || b.own - a.own || b.starts - a.starts || a.r.name.localeCompare(b.r.name, 'pl'))
+    .slice(0, 12);
+}
+function attachDishSearch(input) {
+  const d = +input.dataset.d, mi = +input.dataset.m, k = +input.dataset.k;
+  const cell = state.plan[d][mi], current = k >= 0 ? cell[k] : null;
+  let items = [], active = 0;
+  if (!dishMenu) { dishMenu = document.createElement('div'); dishMenu.className = 'dish-menu hidden'; document.body.appendChild(dishMenu); }
+  const choose = id => {
+    if (!id) return;
+    if (k < 0) cell.push(id); else cell[k] = id;
+    ui.adding = null; dishMenu.classList.add('hidden'); commit();
+  };
+  const draw = () => {
+    items = dishMatches(input.value === (recipeById(current)?.name || '') ? '' : input.value, MEALS[mi].key, cell.filter(id => id !== current));
+    if (active >= items.length) active = 0;
+    dishMenu.innerHTML = items.length ? items.map((x, i) => `<div class="dm-item${i === active ? ' active' : ''}${x.ok ? '' : ' off'}" data-i="${i}">
+        <span>${x.ok ? '' : '⛔ '}${esc(x.r.name)}</span><small>${x.own ? '' : MEAL_LABEL[x.r.type] + ' · '}${x.ok ? money(portionCost(x.r)) + '/porcja' : 'wykluczone'}</small></div>`).join('')
+      : `<div class="dm-empty">Brak dania „${esc(input.value)}”. Dodaj przepis w zakładce „Przepisy” albo poproś Claude 🙂</div>`;
+    const rc = input.getBoundingClientRect();
+    Object.assign(dishMenu.style, { left: rc.left + scrollX + 'px', top: rc.bottom + scrollY + 2 + 'px', minWidth: Math.max(rc.width, 280) + 'px' });
+    dishMenu.classList.remove('hidden');
+    dishMenu.querySelectorAll('.dm-item').forEach(el => {
+      el.onmousedown = e => { e.preventDefault(); const x = items[+el.dataset.i]; if (x.ok) choose(x.r.id); };
+    });
+  };
+  input.onfocus = () => { input.select(); active = 0; draw(); };
+  input.oninput = () => { active = 0; draw(); };
+  input.onkeydown = e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, items.length - 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); const x = items[active]; if (x && x.ok) choose(x.r.id); }
+    else if (e.key === 'Escape') { input.blur(); }
+  };
+  input.onblur = () => {
+    dishMenu.classList.add('hidden');
+    if (k < 0) { if (ui.adding) { ui.adding = null; setTimeout(renderPlan, 0); } }
+    else input.value = recipeById(current)?.name || '';
+  };
+}
+
 function exclusionsSummary() {
   return state.products.filter(p => p.limit != null)
     .map(p => p.limit === 0 ? p.name : `${p.name} > ${qtyFmt(p.limit, p.unit)}/porcję`).join(', ');
 }
 function renderPlan() {
   const badCount = state.plan.flat(2).filter(id => { const r = recipeById(id); return r && !isAllowed(r); }).length;
-  const optionsFor = (mealKey, selected) => {
-    const opt = r => { const ok = isAllowed(r);
-      return `<option value="${esc(r.id)}" ${r.id === selected ? 'selected' : ''} ${!ok && r.id !== selected ? 'disabled' : ''}>${ok ? '' : '⛔ '}${esc(r.name)}</option>`; };
-    return MEALS.map(m => {
-      const list = recipesOfType(m.key);
-      if (!list.length) return '';
-      return m.key === mealKey ? list.map(opt).join('') : `<optgroup label="${m.label}">${list.map(opt).join('')}</optgroup>`;
-    }).sort((a, b) => a.startsWith('<optgroup') - b.startsWith('<optgroup')).join('');
-  };
   let weekTotal = 0;
   const rows = DAYS.map((day, d) => {
     let dayTotal = 0;
@@ -470,12 +543,14 @@ function renderPlan() {
       const cost = dishes.reduce((sum, rid) => sum + dishCost(rid, d), 0);
       dayTotal += cost;
       const lines = dishes.map((rid, k) => `<div class="cell">
-          <select data-d="${d}" data-m="${mi}" data-k="${k}" class="meal-select" title="${recipeById(rid) ? esc(recipeById(rid).name) : ''}">${optionsFor(m.key, rid)}</select>
+          <input type="text" class="dish-input" data-d="${d}" data-m="${mi}" data-k="${k}" value="${recipeById(rid) ? esc(recipeById(rid).name) : ''}" title="${recipeById(rid) ? esc(recipeById(rid).name) : ''} – kliknij i wpisz, aby zmienić" autocomplete="off" spellcheck="false">
           <button class="btn icon reroll" data-d="${d}" data-m="${mi}" data-k="${k}" title="Wylosuj inne danie">🎲</button>
           <button class="btn icon danger del-dish" data-d="${d}" data-m="${mi}" data-k="${k}" title="Usuń danie">✕</button>
         </div>${(() => { const r = recipeById(rid), v = r ? violations(r) : []; return v.length ? `<div class="cell-warn">⛔ ${esc(violationText(v))}</div>` : ''; })()}`).join('');
-      return `<td>${lines}
-        <button class="btn add-dish" data-d="${d}" data-m="${mi}">+ danie</button>
+      const adding = ui.adding && ui.adding.d === d && ui.adding.mi === mi
+        ? `<div class="cell"><input type="text" class="dish-input" data-d="${d}" data-m="${mi}" data-k="-1" value="" placeholder="Wpisz nazwę dania…" autocomplete="off" spellcheck="false"></div>` : '';
+      return `<td>${lines}${adding}
+        <button class="btn add-dish" data-d="${d}" data-m="${mi}" title="Dodaj danie – wpisz nazwę">+ danie</button>
         <div class="cell-cost">${dishes.length ? money(cost) + (dishes.length > 1 ? ` (${dishes.length} dania)` : '') : '&nbsp;'}</div></td>`;
     }).join('');
     weekTotal += dayTotal;
@@ -527,9 +602,7 @@ function renderPlan() {
   document.getElementById('btnClear').onclick = () => {
     if (confirm('Wyczyścić cały jadłospis?')) { state.plan = emptyPlan(); commit(); }
   };
-  document.querySelectorAll('.meal-select').forEach(sel => sel.onchange = () => {
-    cellOf(sel)[+sel.dataset.k] = sel.value; commit();
-  });
+  document.querySelectorAll('.dish-input').forEach(attachDishSearch);
   document.querySelectorAll('.del-dish').forEach(btn => btn.onclick = () => {
     cellOf(btn).splice(+btn.dataset.k, 1); commit();
   });
@@ -561,10 +634,13 @@ function renderPlan() {
     if (id) { cell[+btn.dataset.k] = id; commit(); }
   });
   document.querySelectorAll('.add-dish').forEach(btn => btn.onclick = () => {
-    const d = +btn.dataset.d, mi = +btn.dataset.m, cell = cellOf(btn);
-    const id = pickFor(d, mi, cell) || state.recipes.find(r => !cell.includes(r.id) && isAllowed(r))?.id;
-    if (id) { cell.push(id); commit(); }
+    ui.adding = { d: +btn.dataset.d, mi: +btn.dataset.m };
+    renderPlan();
+    document.querySelector(`.dish-input[data-d="${ui.adding.d}"][data-m="${ui.adding.mi}"][data-k="-1"]`)?.focus();
   });
+  if (ui.adding && document.activeElement === document.body) {
+    document.querySelector(`.dish-input[data-k="-1"]`)?.focus();
+  }
 }
 
 /* ===== Eksport na telefon (iPhone: Notatki / Przypomnienia) ===== */
