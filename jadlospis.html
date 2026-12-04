@@ -78,7 +78,6 @@
   .cell-warn { font-size: 12px; color: #ff9b8f; margin: -2px 0 4px; }
   .warn-bar { background: #3a1d1b; color: #ffcfc8; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .products input.limit { width: 70px; text-align: right; }
-  .phone-tools { display: inline-flex; align-items: center; gap: 6px; }
   .phone-msg { background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
   .hidden { display: none !important; }
   header h1 { color: #fff; }
@@ -569,14 +568,13 @@ function renderPlan() {
 }
 
 /* ===== Eksport na telefon (iPhone: Notatki / Przypomnienia) ===== */
-/* Tekst listy bez odhaczonych pozycji.
-   notes     – z nagłówkami działów i sumą; w Notatkach: zaznacz wszystko → lista kontrolna.
-   reminders – sam produkt w każdej linii; wklejone do Przypomnień dają osobne pozycje. */
-function phoneText(format) {
+/* Tekst listy bez odhaczonych pozycji: tytuł, działy, produkty, suma.
+   W Notatkach: zaznacz wszystko → lista kontrolna, a produkty dostaną kółka do odhaczania. */
+function phoneText() {
   const { rows } = shoppingList();
   const todo = rows.filter(r => !ui.bought[r.p.id]);
+  if (!todo.length) return '';
   const line = r => `${r.p.name.replace(/\s*\(.*?\)/g, '')} – ${r.packs}×${qtyFmt(r.p.pack, r.p.unit)}`;
-  if (format === 'reminders') return todo.map(line).join('\n');
   let last = null; const out = [`Zakupy – 7 dni (${personsSummary()})`];
   todo.forEach(r => { if (r.p.cat !== last) { last = r.p.cat; out.push('', r.p.cat.toUpperCase()); } out.push(line(r)); });
   out.push('', `Razem ok. ${money(todo.reduce((s, r) => s + r.costPacks, 0))}`);
@@ -590,24 +588,19 @@ async function copyText(text) {
   let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
   ta.remove(); return ok;
 }
-async function sendToPhone(format) {
-  const text = phoneText(format), msg = document.getElementById('phoneMsg');
+/* Systemowe okno udostępniania (Notatki, Przypomnienia, Wiadomości, AirDrop…); gdy niedostępne – kopiowanie do schowka. */
+async function sendToPhone() {
+  const text = phoneText(), msg = document.getElementById('phoneMsg');
   const show = html => { msg.innerHTML = html; msg.classList.remove('hidden'); };
-  if (!text.trim()) return show('Wszystko odhaczone – nie ma czego wysyłać.');
-  // Notatki: systemowe okno udostępniania (AirDrop, Notatki, Wiadomości…), jeśli przeglądarka je obsługuje
-  if (format === 'notes' && navigator.share) {
+  if (!text) return show('Wszystko odhaczone – nie ma czego wysyłać.');
+  if (navigator.share) {
     try {
       await navigator.share({ title: 'Zakupy – 7 dni', text });
-      return show('✔ Udostępniono. W Notatkach zaznacz cały tekst i stuknij ikonę <b>listy kontrolnej</b> – produkty dostaną kółka do odhaczania.');
+      return show('✔ Udostępniono. W Notatkach możesz zaznaczyć cały tekst i stuknąć ikonę <b>listy kontrolnej</b> – produkty dostaną kółka do odhaczania.');
     } catch (e) { if (e.name === 'AbortError') return; /* inny błąd → kopiowanie */ }
   }
-  if (await copyText(text)) {
-    show(format === 'notes'
-      ? '✔ Skopiowano listę (z działami). <b>Notatki:</b> utwórz notatkę, wklej, zaznacz wszystko i stuknij ikonę <b>listy kontrolnej</b>. Na Macu notatka zsynchronizuje się z iPhonem przez iCloud.'
-      : '✔ Skopiowano listę (jeden produkt w linii). <b>Przypomnienia:</b> otwórz listę, np. „Zakupy”, i wklej – każda linia powinna stać się osobną pozycją do odhaczenia. Na Macu lista zsynchronizuje się z iPhonem przez iCloud.');
-  } else {
-    prompt('Skopiuj listę (Cmd+C):', text);
-  }
+  if (await copyText(text)) show('✔ Ta przeglądarka nie obsługuje udostępniania – skopiowano listę do schowka. Wklej ją np. w Notatkach.');
+  else prompt('Skopiuj listę (Cmd+C):', text);
 }
 
 /* Kieszonkowa lista do wydruku (A6). Pomija pozycje odhaczone na liście (np. już w domu). */
@@ -659,10 +652,7 @@ function renderShop() {
   document.getElementById('tab-shop').innerHTML = `
     <div class="card">
       <div class="toolbar">
-        <span class="phone-tools">📱 Na telefon:
-          <button class="btn" id="btnNotes" title="Lista z działami – do aplikacji Notatki">Notatki</button>
-          <button class="btn" id="btnReminders" title="Jeden produkt w linii – do aplikacji Przypomnienia">Przypomnienia</button>
-        </span>
+        <button class="btn" id="btnPhone" title="Udostępnij listę: Notatki, Przypomnienia, Wiadomości, AirDrop…">📱 Na telefon</button>
         <button class="btn" id="btnPrint" title="Kieszonkowa lista A6 (ćwiartka kartki A4), bez odhaczonych pozycji">🖨️ Drukuj (kieszonkowa A6)</button>
         <span class="hint">Lista na 7 dni – ${personsSummary()}</span>
       </div>
@@ -680,8 +670,7 @@ function renderShop() {
     </div>`;
 
   document.querySelectorAll('.bought-cb').forEach(cb => cb.onchange = () => { ui.bought[cb.dataset.id] = cb.checked; renderShop(); });
-  document.getElementById('btnNotes').onclick = () => sendToPhone('notes');
-  document.getElementById('btnReminders').onclick = () => sendToPhone('reminders');
+  document.getElementById('btnPhone').onclick = () => sendToPhone();
   document.getElementById('btnPrint').onclick = () => { renderPocket(); window.print(); };
 }
 
