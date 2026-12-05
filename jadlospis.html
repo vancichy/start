@@ -210,7 +210,7 @@ const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd:
 const MAX_PERSONS = 30;
 const MAX_DISHES = 4;
 const DEFAULT_DISH_COUNT = { sniadanie: 1, obiad: 1, kolacja: 1 }; // ile dań losować do posiłku
-const DATA_VERSION = 4;
+const DATA_VERSION = 5;
 const RECIPES_NEW_V4 = ['r-golabki', 'r-zurek'], RECIPES_CHANGED_V4 = ['r-bigos'];
 const RECIPES_CHANGED_V3 = ['r-nalesniki', 'r-mielone', 'r-kasza', 'r-pomidorowa', 'r-placki', 'r-schabowy', 'r-tortilla'];
 
@@ -284,6 +284,20 @@ const DEFAULT_PRODUCTS = [
   P('grzyby', 'Grzyby suszone', 'Spiżarnia', 'g', 20, 10.00),
   P('majeranek', 'Majeranek', 'Spiżarnia', 'g', 8, 2.50),
 ];
+/* Ceny z paragonów (wersja 5). Towar na wagę przeliczony na opakowanie z aplikacji. */
+const PRICES_V5 = {
+  cebula:    { price: 1.99,  src: 'Lewiatan Zelczyna, paragon 04.12.2026 (1,99 zł/kg)' },
+  marchew:   { price: 3.99,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (3,99 zł/kg)' },
+  pieczarki: { price: 6.50,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (12,99 zł/kg)' },
+  banan:     { price: 7.99,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (7,99 zł/kg)' },
+  jajka:     { price: 15.49, src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Fermy Baran zielononóżki)' },
+  mleko:     { price: 4.19,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Mlekpol Zambrowskie 1 l)', name: 'Mleko 3,2%', oldName: 'Mleko 2%' },
+  maslo:     { price: 4.99,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Lewiatan ekstra 82%; Mlekovita 6,99 zł – 04.12)' },
+  kurczak:   { price: 19.99, src: 'Lewiatan Zelczyna, paragon 05.12.2026 (19,99 zł/kg)' },
+  chleb:     { price: 5.75,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Dąbrowski metrowiec 11,49 zł/kg)' },
+  ser:       { price: 5.10,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (ser salami Spomlek 33,99 zł/kg)' },
+};
+DEFAULT_PRODUCTS.forEach(p => { const u = PRICES_V5[p.id]; if (u) { p.price = u.price; p.src = u.src; if (u.name) p.name = u.name; } });
 
 /* Ilości składników na 1 porcję (1 osobę). */
 const R = (id, name, type, ings) => ({ id, name, type, ings: Object.entries(ings).map(([product, qty]) => ({ product, qty })) });
@@ -387,6 +401,15 @@ function migrate(s) {
         const rids = new Set(s.recipes.map(r => r.id));
         DEFAULT_RECIPES.filter(r => RECIPES_NEW_V4.includes(r.id) && !rids.has(r.id)).forEach(r => s.recipes.push(structuredClone(r)));
       }
+      // wersja 5: ceny z paragonów – tylko tam, gdzie cena jest jeszcze szacunkowa (nie nadpisuje Twoich zmian)
+      if ((s.dataVersion || 1) < 5) {
+        s.products.forEach(p => {
+          const u = PRICES_V5[p.id];
+          if (!u || (p.src && p.src.trim().toLowerCase() !== EST)) return;
+          p.price = u.price; p.src = u.src;
+          if (u.name && p.name === u.oldName) p.name = u.name;
+        });
+      }
       s.dataVersion = DATA_VERSION;
       return s;
     }
@@ -453,7 +476,7 @@ async function initCloud() {
     const snap = await ref.get();
     clearTimeout(slow);
     cloud.ref = ref;
-    if (snap.exists && typeof snap.data().state === 'string') { applyRemote(snap.data().state); setSync('☁ Zsynchronizowano'); }
+    if (snap.exists && typeof snap.data().state === 'string') { applyRemote(snap.data().state); setSync('☁ Zsynchronizowano'); cloudSave(); }
     else { await cloudFlush(); } // pierwszy raz: zapisz bieżące dane
   } catch (e) {
     clearTimeout(slow);
