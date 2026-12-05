@@ -210,7 +210,7 @@ const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd:
 const MAX_PERSONS = 30;
 const MAX_DISHES = 4;
 const DEFAULT_DISH_COUNT = { sniadanie: 1, obiad: 1, kolacja: 1 }; // ile dań losować do posiłku
-const DATA_VERSION = 6;
+const DATA_VERSION = 7;
 const RECIPES_NEW_V4 = ['r-golabki', 'r-zurek'], RECIPES_CHANGED_V4 = ['r-bigos'];
 const RECIPES_CHANGED_V3 = ['r-nalesniki', 'r-mielone', 'r-kasza', 'r-pomidorowa', 'r-placki', 'r-schabowy', 'r-tortilla'];
 
@@ -329,7 +329,7 @@ const DEFAULT_RECIPES = [
   /* Gołąbki, porcja ~3 szt.: liście kapusty, farsz mięsno-ryżowy, sos pomidorowy. */
   R('r-golabki', 'Gołąbki w sosie pomidorowym', 'obiad', { 'kapusta-biala': 250, mielone: 120, ryz: 30, cebula: 30, jajka: 0.15, passata: 150, olej: 5 }),
   /* Żurek bez śmietany (wykluczona): zakwas, biała kiełbasa, boczek, ziemniaki, jajko, majeranek. */
-  R('r-zurek', 'Żurek z białą kiełbasą i jajkiem', 'obiad', { zakwas: 125, 'biala-kielbasa': 80, boczek: 20, ziemniaki: 150, jajka: 1, cebula: 30, czosnek: 1, majeranek: 0.5 }),
+  R('r-zurek', 'Żurek z białą kiełbasą i jajkiem', 'obiad', { zakwas: 75, 'biala-kielbasa': 80, boczek: 20, ziemniaki: 150, jajka: 1, cebula: 30, czosnek: 1, majeranek: 0.5 }),
   /* Pierogi ruskie, porcja ~10 szt. Farsz ziemniaki:twaróg 2:1 (typowa proporcja), ciasto: mąka, mleko, jajko, olej. */
   R('r-ruskie', 'Pierogi ruskie z cebulką', 'obiad', { maka: 100, mleko: 35, jajka: 0.17, ziemniaki: 170, twarog: 85, cebula: 70, olej: 15 }),
   R('r-chili', 'Chili con carne z ryżem', 'obiad', { mielone: 120, fasola: 100, kukurydza: 50, passata: 100, papryka: 80, cebula: 40, czosnek: 1, ryz: 70 }),
@@ -423,6 +423,12 @@ function migrate(s) {
           p.price = u.price; p.src = u.src; p.pack = u.pack;
           if (p.name === u.oldName) p.name = u.name;
         });
+      }
+      // wersja 7: koncentrat Krakus 300 ml + 1,2 l wody = ok. 1,5 l żurku = 4 porcje → 75 ml na porcję
+      if ((s.dataVersion || 1) < 7) {
+        const z = s.recipes.find(r => r.id === 'r-zurek');
+        const ing = z && z.ings.find(i => i.product === 'zakwas');
+        if (ing && ing.qty === 125) ing.qty = 75;
       }
       s.dataVersion = DATA_VERSION;
       return s;
