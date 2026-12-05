@@ -210,7 +210,7 @@ const DEFAULT_DAY_PERSONS = [1, 1, 1, 1, 1, 4, 4]; // pon–pt: 1 os., sob–nd:
 const MAX_PERSONS = 30;
 const MAX_DISHES = 4;
 const DEFAULT_DISH_COUNT = { sniadanie: 1, obiad: 1, kolacja: 1 }; // ile dań losować do posiłku
-const DATA_VERSION = 5;
+const DATA_VERSION = 6;
 const RECIPES_NEW_V4 = ['r-golabki', 'r-zurek'], RECIPES_CHANGED_V4 = ['r-bigos'];
 const RECIPES_CHANGED_V3 = ['r-nalesniki', 'r-mielone', 'r-kasza', 'r-pomidorowa', 'r-placki', 'r-schabowy', 'r-tortilla'];
 
@@ -297,7 +297,12 @@ const PRICES_V5 = {
   chleb:     { price: 5.75,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Dąbrowski metrowiec 11,49 zł/kg)' },
   ser:       { price: 5.10,  src: 'Lewiatan Zelczyna, paragon 05.12.2026 (ser salami Spomlek 33,99 zł/kg)' },
 };
-DEFAULT_PRODUCTS.forEach(p => { const u = PRICES_V5[p.id]; if (u) { p.price = u.price; p.src = u.src; if (u.name) p.name = u.name; } });
+/* Wersja 6: produkty zamienione na to, co faktycznie kupujesz (słoik ogórków, koncentrat żurku). */
+const PRODUCTS_V6 = {
+  ogorek:  { oldName: 'Ogórki', name: 'Ogórki kanapkowe (słoik, 360 g po odsączeniu)', pack: 360, price: 11.99, src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Krakus 670 g / 360 g)' },
+  zakwas:  { oldName: 'Zakwas na żurek', name: 'Żurek – koncentrat (300 ml)', pack: 300, price: 6.99, src: 'Lewiatan Zelczyna, paragon 05.12.2026 (Krakus żurek domowy)' },
+};
+DEFAULT_PRODUCTS.forEach(p => { const u = PRICES_V5[p.id] || PRODUCTS_V6[p.id]; if (u) { p.price = u.price; p.src = u.src; if (u.name) p.name = u.name; if (u.pack) p.pack = u.pack; } });
 
 /* Ilości składników na 1 porcję (1 osobę). */
 const R = (id, name, type, ings) => ({ id, name, type, ings: Object.entries(ings).map(([product, qty]) => ({ product, qty })) });
@@ -408,6 +413,15 @@ function migrate(s) {
           if (!u || (p.src && p.src.trim().toLowerCase() !== EST)) return;
           p.price = u.price; p.src = u.src;
           if (u.name && p.name === u.oldName) p.name = u.name;
+        });
+      }
+      // wersja 6: ogórki ze słoika i koncentrat żurku – tylko gdy cena jest jeszcze szacunkowa
+      if ((s.dataVersion || 1) < 6) {
+        s.products.forEach(p => {
+          const u = PRODUCTS_V6[p.id];
+          if (!u || (p.src && p.src.trim().toLowerCase() !== EST)) return;
+          p.price = u.price; p.src = u.src; p.pack = u.pack;
+          if (p.name === u.oldName) p.name = u.name;
         });
       }
       s.dataVersion = DATA_VERSION;
