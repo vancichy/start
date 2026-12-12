@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Bigos — lista zakupów</title>
-<meta name="claude:search" content="Lista zakupów na bigos z sekcjami, checkboxami i paskiem postępu. Można wkleić przepis, a aplikacja wyciągnie składniki, pokaże podgląd do edycji i przeliczy ilości na podaną liczbę osób. Działa na telefonie, ma tryb ciemny i kopiowanie listy do schowka.">
+<title>Przepis – lista zakupów</title>
+<meta name="claude:search" content="Aplikacja, która z wklejonego przepisu robi listę zakupów: wyciąga składniki, przelicza ilości na podaną liczbę osób i pozwala odhaczać kupione pozycje. Przepisy zapisują się w archiwum, skąd można otworzyć dawny przepis, jego treść i listę. Działa na telefonie, ma tryb ciemny i kopiowanie listy.">
 
 <style>
   :root {
@@ -98,90 +98,120 @@
   #modal .box p { margin: 0 0 16px; }
   #modal .row { justify-content: flex-end; }
   #toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 60; }
+  .group-title { margin: 14px 0 0; font-size: .95rem; color: var(--accent); }
+  .group-title:first-child { margin-top: 4px; }
+  .settings { display: grid; grid-template-columns: minmax(0,1fr) 96px; gap: 8px 10px; align-items: center; margin-top: 10px; }
+  .settings label { color: var(--muted); font-size: .95rem; }
+  .warn-line { color: var(--danger); font-size: .9rem; margin: 6px 0 0; }
+  details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 1.1rem; list-style: none; }
+  details > summary::-webkit-details-marker { display: none; }
+  details > summary::before { content: '▸'; margin-right: 8px; color: var(--muted); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(90deg); }
+  .saved-row { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--line); }
+  .saved-row:first-child { border-top: 0; }
+  .saved-row .open { flex: 1; text-align: left; border: 0; background: transparent; padding: 8px 4px; min-width: 0; }
+  .saved-row .open small { display: block; color: var(--muted); }
+  .saved-row.active .open { font-weight: 700; }
+  .saved-row.active .open::after { content: ' (otwarty)'; font-weight: 400; color: var(--muted); font-size: .85rem; }
+  pre.recipe-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: .95rem; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0 0; max-height: 60vh; overflow-y: auto; }
+  .titlebar { display: flex; align-items: flex-start; gap: 6px; }
+  .titlebar h2 { flex: 1; font-size: 1.25rem; padding-top: 10px; overflow-wrap: anywhere; }
+  .edit-btn:hover { color: var(--accent); }
+  #modal .fields label { display: block; margin-bottom: 10px; color: var(--muted); font-size: .9rem; }
+  #modal .fields input { margin-top: 4px; }
 </style>
 </head>
 <body>
 <main>
   <div class="card sticky">
-    <h1>Bigos — lista zakupów</h1>
+    <h1>Przepis – lista zakupów</h1>
     <div class="progress" role="progressbar" aria-label="Postęp zakupów" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
-    <div class="counter" id="counter">0 / 0 odhaczone</div>
+    <div class="counter" id="counter">Brak otwartego przepisu</div>
   </div>
   <div id="storageBanner" class="banner hidden" role="alert">Pamięć przeglądarki (localStorage) jest niedostępna — zmiany będą działać, ale znikną po odświeżeniu strony.</div>
 
-  <div class="card">
-    <div class="row">
-      <label class="field" for="people" style="flex:1 1 auto">Liczba osób (przelicza ilości z przepisów)</label>
-      <input id="people" class="num" type="number" inputmode="numeric" min="1" max="500" step="1" value="15">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="toggleShopping" class="primary grow" aria-expanded="false" aria-controls="shopping">Pokaż listę zakupów</button>
-      <button id="copyBtn" class="grow">Kopiuj listę</button>
-      <button id="clearBtn" class="grow">Wyczyść zaznaczenia</button>
-    </div>
-    <div id="shopping" class="hidden" aria-live="polite">
-      <p style="margin:10px 0 0"><strong>Do kupienia: <span id="shopCount">0</span></strong></p>
-      <ul id="shopList"></ul>
-    </div>
-    <div id="copyFallback" class="hidden">
-      <p class="msg">Nie udało się skopiować automatycznie. Tekst jest zaznaczony poniżej — skopiuj go ręcznie (przytrzymaj i wybierz „Kopiuj”).</p>
-      <textarea id="copyArea" readonly aria-label="Lista do skopiowania"></textarea>
-    </div>
-  </div>
-
-  <div id="sections"></div>
-
-  <div class="card">
-    <h2>Dodaj własną pozycję</h2>
-    <form id="customForm" class="row" style="margin-top:8px" autocomplete="off">
-      <input id="customName" class="grow" type="text" placeholder="Nazwa, np. ogórki kiszone" aria-label="Nazwa pozycji">
-      <input id="customQty" type="text" placeholder="Ilość, np. 1 kg" aria-label="Ilość" style="flex:0 1 130px">
-      <button type="submit" class="primary">Dodaj</button>
-    </form>
-    <div id="customMsg" class="msg error hidden" role="alert"></div>
-  </div>
-
-  <div class="card" id="recipeCard">
-    <h2>Lista z przepisu</h2>
-    <label class="field" style="margin-top:8px">Wklej przepis
-      <textarea id="recipeText" placeholder="Wklej cały przepis albo samą listę składników, np.&#10;Składniki (4 porcje):&#10;500 g mięsa&#10;2 cebule&#10;sól, pieprz do smaku"></textarea>
-    </label>
-    <div class="row" style="margin-top:8px">
-      <button id="parseBtn" class="primary grow">Utwórz listę z przepisu</button>
-      <button id="clearRecipeBtn">Wyczyść pole</button>
+  <!-- Wklejanie przepisu -->
+  <div class="card" id="pasteCard">
+    <button id="newRecipeBtn" class="primary hidden" style="width:100%">+ Wklej nowy przepis</button>
+    <div id="pasteBox">
+      <h2>Wklej przepis</h2>
+      <textarea id="recipeText" style="margin-top:8px" aria-label="Wklej przepis" placeholder="Wklej cały przepis albo samą listę składników, np.&#10;Gulasz (4 porcje)&#10;Składniki:&#10;500 g mięsa&#10;2 cebule&#10;sól, pieprz do smaku"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button id="parseBtn" class="primary grow">Utwórz listę zakupów</button>
+        <button id="cancelPasteBtn" class="hidden">Anuluj</button>
+      </div>
     </div>
     <div id="parseMsg" class="msg hidden" role="status"></div>
+  </div>
 
-    <div id="preview" class="hidden" style="margin-top:12px">
-      <h2>Podgląd — sprawdź i popraw</h2>
-      <div class="row" style="margin-top:8px">
-        <label class="field grow">Nazwa przepisu (opcjonalnie)
-          <input id="pvName" type="text" placeholder="np. Gulasz">
-        </label>
+  <!-- Otwarty przepis -->
+  <div id="recipeView" class="hidden">
+    <div class="card">
+      <div class="titlebar">
+        <h2 id="rvTitle"></h2>
+        <button class="icon-btn edit-btn" id="renameBtn" type="button" aria-label="Zmień nazwę przepisu" title="Zmień nazwę"></button>
       </div>
-      <div class="row" style="margin-top:8px">
-        <label class="field grow" for="pvServings" id="pvServingsLabel">Przepis jest na (osób)</label>
-        <input id="pvServings" class="num" type="number" inputmode="numeric" min="1" max="500" step="1">
+      <div class="counter" id="rvMeta"></div>
+      <div class="settings">
+        <label for="rvServings">Przepis jest na (osób)</label>
+        <input id="rvServings" class="num" type="number" inputmode="numeric" min="1" max="500" step="1">
+        <label for="rvPeople">Liczba osób (przelicz na)</label>
+        <input id="rvPeople" class="num" type="number" inputmode="numeric" min="1" max="500" step="1">
       </div>
-      <p id="pvScaleInfo" class="counter" style="margin:6px 0 0"></p>
-      <div id="pvRows" style="margin-top:8px"></div>
-      <div class="row" style="margin-top:8px">
-        <button id="pvAddRow">+ Pusta pozycja</button>
+      <p id="rvWarn" class="warn-line hidden">Przepis nie podaje liczby porcji — wpisz, na ile osób jest, żeby ilości przeliczyły się poprawnie.</p>
+      <div class="row" style="margin-top:10px">
+        <button id="toggleShopping" class="primary grow" aria-expanded="false" aria-controls="shopping">Pokaż listę zakupów</button>
+        <button id="copyBtn" class="grow">Kopiuj listę</button>
+        <button id="clearBtn" class="grow">Wyczyść zaznaczenia</button>
       </div>
-      <div class="row" style="margin-top:12px">
-        <button id="pvConfirm" class="primary grow">Dodaj do listy</button>
-        <button id="pvCancel">Anuluj</button>
+      <div id="shopping" class="hidden" aria-live="polite">
+        <p style="margin:10px 0 0"><strong>Do kupienia: <span id="shopCount">0</span></strong></p>
+        <ul id="shopList"></ul>
+      </div>
+      <div id="copyFallback" class="hidden">
+        <p class="msg">Nie udało się skopiować automatycznie. Tekst jest zaznaczony poniżej — skopiuj go ręcznie (przytrzymaj i wybierz „Kopiuj”).</p>
+        <textarea id="copyArea" readonly aria-label="Lista do skopiowania"></textarea>
       </div>
     </div>
+
+    <div class="card">
+      <div id="items"></div>
+    </div>
+
+    <div class="card">
+      <h2>Dodaj własną pozycję</h2>
+      <form id="customForm" class="row" style="margin-top:8px" autocomplete="off">
+        <input id="customName" class="grow" type="text" placeholder="Nazwa, np. ogórki kiszone" aria-label="Nazwa pozycji">
+        <input id="customQty" type="text" placeholder="Ilość, np. 1 kg" aria-label="Ilość" style="flex:0 1 130px">
+        <button type="submit" class="primary">Dodaj</button>
+      </form>
+      <div id="customMsg" class="msg error hidden" role="alert"></div>
+    </div>
+
+    <div class="card">
+      <details id="textDetails">
+        <summary>Pokaż treść przepisu</summary>
+        <pre class="recipe-text" id="rvText"></pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- Archiwum -->
+  <div class="card">
+    <details id="savedDetails">
+      <summary>Zapisane przepisy (<span id="savedCount">0</span>)</summary>
+      <div id="savedList" style="margin-top:4px"></div>
+    </details>
   </div>
 </main>
 
 <div id="modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modalText">
   <div class="box">
     <p id="modalText"></p>
+    <div class="fields" id="modalFields"></div>
     <div class="row">
-      <button id="modalCancel">Anuluj</button>
-      <button id="modalOk" class="danger">Usuń</button>
+      <button id="modalCancel" type="button">Anuluj</button>
+      <button id="modalOk" type="button" class="danger">Usuń</button>
     </div>
   </div>
 </div>
@@ -375,6 +405,7 @@ function parseRecipe(text) {
   const hasStart = lines.some(l => START_RE.test(l));
   let capture = !hasStart;
   let firstText = true;
+  let group = '';
 
   for (let raw of lines) {
     if (!raw) continue;
@@ -385,9 +416,9 @@ function parseRecipe(text) {
 
     if (START_RE.test(plain)) {
       if (serv && !out.servings) out.servings = serv;
-      capture = true; firstText = false;
+      capture = true; firstText = false; group = '';
       const after = plain.split(':').slice(1).join(':').trim();
-      if (after && !findServings(after)) after.split(/[;,](?![^(]*\))/).forEach(p => { const it = parseIngredientLine(p); if (it) out.items.push(it); });
+      if (after && !findServings(after)) after.split(/[;,](?![^(]*\))/).forEach(p => { const it = parseIngredientLine(p); if (it) { it.group = ''; out.items.push(it); } });
       continue;
     }
     if (STOP_RE.test(plain) && wordCount(plain) <= 6) { capture = false; firstText = false; continue; }
@@ -411,53 +442,75 @@ function parseRecipe(text) {
       }
     }
     if (!capture) continue;
-    if (/:$/.test(plain) && !/\d/.test(plain)) continue; // podsekcja, np. „Na sos:”
+    if (/:$/.test(plain) && !/\d/.test(plain)) { group = capitalize(plain.replace(/:$/, '')); continue; } // podsekcja, np. „Na sos:”
     const it = parseIngredientLine(plain);
-    if (it) out.items.push(it);
+    if (it) { it.group = group; out.items.push(it); }
   }
   return out;
 }
 
 /* ================= Stan i zapis ================= */
 
-const STORE_KEY = 'bigos-v2';
+const STORE_KEY = 'przepisy-v3';
+const OLD_KEY = 'bigos-v2';
 let storageOk = true;
 let uid = 0;
 const newId = () => 'i' + Date.now().toString(36) + (uid++).toString(36);
 
-function item(name, qty) { const q = parseQty(qty); return { id: newId(), name, q, raw: q ? '' : (qty || ''), checked: false }; }
+function mkItem(name, qty, group) { const q = parseQty(qty); return { id: newId(), name, q, raw: q ? '' : (qty || ''), group: group || '', checked: false }; }
 
-// Ilości bazowe dla 15 osób: proporcje z przepisu na bigos w jadlospis.html × 15 (+ przyprawy klasyczne)
-function defaultState() {
+// Przykładowy przepis w archiwum: bigos na 15 osób (proporcje z jadlospis.html × 15 + klasyczne przyprawy)
+function bigosRecipe() {
+  const G = (g, list) => list.map(([n, q]) => mkItem(n, q, g));
   return {
-    people: 15,
-    sections: [
-      { id: 'mieso', title: 'Mięsa', kind: 'base', items: [item('Łopatka wieprzowa', '1,05 kg'), item('Kiełbasa', '900 g'), item('Boczek wędzony', '450 g')] },
-      { id: 'kapusta', title: 'Kapusta', kind: 'base', items: [item('Kapusta kiszona', '3 kg'), item('Kapusta biała', '1,5 kg')] },
-      { id: 'grzyby', title: 'Grzyby', kind: 'base', items: [item('Grzyby suszone', '45 g')] },
-      { id: 'warzywa', title: 'Warzywa i owoce', kind: 'base', items: [item('Cebula', '600 g'), item('Śliwki suszone', '225 g')] },
-      { id: 'plyny', title: 'Płyny i przetwory', kind: 'base', items: [item('Koncentrat pomidorowy', '225 g'), item('Olej rzepakowy', '75 ml')] },
-      { id: 'przyprawy', title: 'Przyprawy', kind: 'base', items: [item('Majeranek', '8 g'), item('Liść laurowy', '4 szt.'), item('Ziele angielskie', '8 szt.'), item('Sól i pieprz', 'do smaku')] },
-      { id: 'podanie', title: 'Do podania', kind: 'base', items: [item('Chleb', '1,2 kg')] }
-    ]
+    id: 'bigos', name: 'Bigos', servings: 15, servingsKnown: true, people: 15, created: new Date().toISOString(),
+    text: 'Bigos (15 porcji)\n\nSkładniki:\nMięsa:\n1,05 kg łopatki wieprzowej\n900 g kiełbasy\n450 g boczku wędzonego\nKapusta:\n3 kg kapusty kiszonej\n1,5 kg kapusty białej\nGrzyby:\n45 g grzybów suszonych\nWarzywa i owoce:\n600 g cebuli\n225 g śliwek suszonych\nPłyny i przetwory:\n225 g koncentratu pomidorowego\n75 ml oleju rzepakowego\nPrzyprawy:\n8 g majeranku\n4 liście laurowe\n8 ziaren ziela angielskiego\nsól i pieprz do smaku\nDo podania:\n1,2 kg chleba',
+    items: [].concat(
+      G('Mięsa', [['Łopatka wieprzowa', '1,05 kg'], ['Kiełbasa', '900 g'], ['Boczek wędzony', '450 g']]),
+      G('Kapusta', [['Kapusta kiszona', '3 kg'], ['Kapusta biała', '1,5 kg']]),
+      G('Grzyby', [['Grzyby suszone', '45 g']]),
+      G('Warzywa i owoce', [['Cebula', '600 g'], ['Śliwki suszone', '225 g']]),
+      G('Płyny i przetwory', [['Koncentrat pomidorowy', '225 g'], ['Olej rzepakowy', '75 ml']]),
+      G('Przyprawy', [['Majeranek', '8 g'], ['Liść laurowy', '4 szt.'], ['Ziele angielskie', '8 szt.'], ['Sól i pieprz', 'do smaku']]),
+      G('Do podania', [['Chleb', '1,2 kg']])
+    )
   };
+}
+function defaultState() { return { recipes: [bigosRecipe()], activeId: null }; }
+
+// Przeniesienie danych z poprzedniej wersji (bigos-v2: sekcje na jednym ekranie)
+function migrateV2(old) {
+  const people = +old.people > 0 ? +old.people : 15;
+  const bigos = { id: 'bigos', name: 'Bigos', servings: 15, servingsKnown: true, people: 15, text: bigosRecipe().text, created: new Date().toISOString(), items: [] };
+  const recipes = [bigos];
+  for (const sec of old.sections || []) {
+    const items = (sec.items || []).map(it => ({ id: it.id || newId(), name: it.name, q: it.q || null, raw: it.raw || '', group: sec.kind === 'recipe' ? '' : sec.title, checked: !!it.checked }));
+    if (sec.kind === 'recipe' && sec.recipe) {
+      recipes.push({ id: sec.id || newId(), name: sec.recipe.name || 'Przepis', servings: sec.recipe.servings || people, servingsKnown: true, people, text: sec.recipe.text || '', created: sec.recipe.added || new Date().toISOString(), items });
+    } else {
+      items.forEach(it => { if (sec.kind === 'custom') it.group = 'Własne'; });
+      bigos.items.push(...items);
+    }
+  }
+  if (!bigos.items.length) bigos.items = bigosRecipe().items;
+  return { recipes, activeId: null };
 }
 
 function loadState() {
-  try {
-    const t = '__bigos_test__';
-    localStorage.setItem(t, '1'); localStorage.removeItem(t);
-  } catch (e) { storageOk = false; return defaultState(); }
+  try { const t = '__przepisy_test__'; localStorage.setItem(t, '1'); localStorage.removeItem(t); }
+  catch (e) { storageOk = false; return defaultState(); }
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      if (s && Array.isArray(s.sections)) {
-        s.people = +s.people > 0 ? +s.people : 15;
-        s.sections.forEach(sec => { if (!Array.isArray(sec.items)) sec.items = []; });
+      if (s && Array.isArray(s.recipes)) {
+        s.recipes.forEach(r => { if (!Array.isArray(r.items)) r.items = []; if (!(r.people > 0)) r.people = 15; if (!(r.servings > 0)) { r.servings = r.people; r.servingsKnown = false; } });
+        if (!s.recipes.some(r => r.id === s.activeId)) s.activeId = null;
         return s;
       }
     }
+    const old = localStorage.getItem(OLD_KEY);
+    if (old) { const o = JSON.parse(old); if (o && Array.isArray(o.sections)) return migrateV2(o); }
   } catch (e) { console.warn('Nie udało się odczytać zapisu, start od nowa.', e); }
   return defaultState();
 }
@@ -471,11 +524,12 @@ function save() {
   }
 }
 
+const $ = id => document.getElementById(id);
 let state = loadState();
+const active = () => state.recipes.find(r => r.id === state.activeId) || null;
 
 /* ================= Widok ================= */
 
-const $ = id => document.getElementById(id);
 function el(tag, attrs, ...kids) {
   const e = document.createElement(tag);
   if (attrs) for (const k in attrs) {
@@ -488,55 +542,48 @@ function el(tag, attrs, ...kids) {
   return e;
 }
 const TRASH_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>';
-function trashBtn(label, onclick) { const b = el('button', { class: 'icon-btn', type: 'button', 'aria-label': label, title: label, onclick }); b.innerHTML = TRASH_SVG; return b; }
+const PEN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+function iconBtn(svg, label, onclick, extra) { const b = el('button', { class: 'icon-btn ' + (extra || ''), type: 'button', 'aria-label': label, title: label, onclick }); b.innerHTML = svg; return b; }
+$('renameBtn').innerHTML = PEN_SVG;
 
-function factorOf(sec) {
-  if (sec.kind !== 'recipe' || !sec.recipe || !(sec.recipe.servings > 0)) return 1;
-  return state.people / sec.recipe.servings;
-}
-function qtyText(it, sec) { return it.q ? formatQ(it.q, factorOf(sec)) : (it.raw || ''); }
+const factorOf = r => (r && r.servings > 0 ? r.people / r.servings : 1);
+const qtyText = (it, r) => (it.q ? formatQ(it.q, factorOf(r)) : (it.raw || ''));
+const fmtDate = iso => { try { return new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return ''; } };
 
-function renderSections() {
-  const root = $('sections');
+function renderItems() {
+  const r = active(), root = $('items');
   root.textContent = '';
-  for (const sec of state.sections) {
-    const card = el('section', { class: 'card', 'aria-label': sec.title });
-    const head = el('div', { class: 'section-head' }, el('h2', { text: sec.title }));
-    if (sec.kind !== 'base') head.append(trashBtn('Usuń sekcję ' + sec.title, () => askDeleteSection(sec)));
-    card.append(head);
-    if (sec.kind === 'recipe' && sec.recipe) {
-      const inp = el('input', { type: 'number', class: 'num', min: '1', max: '500', step: '1', inputmode: 'numeric', value: sec.recipe.servings || '', 'aria-label': 'Przepis jest na (osób)' });
-      inp.addEventListener('change', () => {
-        const v = parseInt(inp.value, 10);
-        if (v > 0) { sec.recipe.servings = v; save(); renderAll(); } else inp.value = sec.recipe.servings;
-      });
-      card.append(el('div', { class: 'section-tools' }, el('span', { text: 'Przepis na' }), inp, el('span', { text: 'os. → przeliczono na ' + state.people + ' os.' })));
-    }
+  if (!r) return;
+  const groups = [];
+  for (const it of r.items) { let g = groups.find(x => x.name === it.group); if (!g) groups.push(g = { name: it.group, items: [] }); g.items.push(it); }
+  if (!r.items.length) root.append(el('p', { class: 'counter', text: 'Lista jest pusta — dodaj własną pozycję poniżej.' }));
+  for (const g of groups) {
+    if (g.name || groups.length > 1) root.append(el('h3', { class: 'group-title', text: g.name || 'Składniki' }));
     const ul = el('ul', { class: 'items' });
-    for (const it of sec.items) {
+    for (const it of g.items) {
       const cb = el('input', { type: 'checkbox' });
       cb.checked = !!it.checked;
       const li = el('li', { class: it.checked ? 'done' : '' },
-        el('label', { class: 'check' }, cb, el('span', { class: 'name', text: it.name }), el('span', { class: 'qty', text: qtyText(it, sec) })),
-        trashBtn('Usuń: ' + it.name, () => askDeleteItem(sec, it)));
+        el('label', { class: 'check' }, cb, el('span', { class: 'name', text: it.name }), el('span', { class: 'qty', text: qtyText(it, r) })),
+        iconBtn(PEN_SVG, 'Edytuj: ' + it.name, () => editItem(r, it), 'edit-btn'),
+        iconBtn(TRASH_SVG, 'Usuń: ' + it.name, () => askDeleteItem(r, it)));
       cb.addEventListener('change', () => { it.checked = cb.checked; li.classList.toggle('done', cb.checked); save(); updateProgress(); renderShopping(); });
       ul.append(li);
     }
-    if (!sec.items.length) ul.append(el('li', { class: 'counter', text: 'Brak pozycji.' }));
-    card.append(ul);
-    root.append(card);
+    root.append(ul);
   }
 }
 
-function allItems() { const r = []; for (const s of state.sections) for (const it of s.items) r.push({ sec: s, it }); return r; }
 function updateProgress() {
-  const all = allItems(), done = all.filter(x => x.it.checked).length;
-  const pct = all.length ? Math.round(done / all.length * 100) : 0;
-  $('bar').style.width = pct + '%';
+  const r = active(), bar = $('bar');
+  if (!r) { bar.style.width = '0'; $('counter').textContent = 'Wklej przepis albo otwórz zapisany'; return; }
+  const done = r.items.filter(i => i.checked).length, all = r.items.length;
+  const pct = all ? Math.round(done / all * 100) : 0;
+  bar.style.width = pct + '%';
   document.querySelector('.progress').setAttribute('aria-valuenow', pct);
-  $('counter').textContent = done + ' / ' + all.length + ' odhaczone';
+  $('counter').textContent = r.name + ': ' + done + ' / ' + all + ' odhaczone';
 }
-function pending() { return allItems().filter(x => !x.it.checked).map(x => ({ name: x.it.name, qty: qtyText(x.it, x.sec) })); }
+function pending() { const r = active(); return r ? r.items.filter(i => !i.checked).map(i => ({ name: i.name, qty: qtyText(i, r) })) : []; }
 function renderShopping() {
   const list = pending(), ul = $('shopList');
   $('shopCount').textContent = list.length;
@@ -544,7 +591,48 @@ function renderShopping() {
   for (const p of list) ul.append(el('li', null, el('strong', { text: p.name }), p.qty ? ' — ' + p.qty : ''));
   if (!list.length) ul.append(el('li', { text: 'Wszystko kupione 🎉' }));
 }
-function renderAll() { renderSections(); updateProgress(); renderShopping(); }
+
+function renderRecipe() {
+  const r = active();
+  $('recipeView').classList.toggle('hidden', !r);
+  const pasting = !r || pasteOpen;
+  $('pasteBox').classList.toggle('hidden', !pasting);
+  $('newRecipeBtn').classList.toggle('hidden', pasting);
+  $('cancelPasteBtn').classList.toggle('hidden', !r);
+  if (!r) return;
+  $('rvTitle').textContent = r.name;
+  $('rvMeta').textContent = 'Zapisany ' + fmtDate(r.created) + ' · ' + r.items.length + ' poz.' + (r.servings !== r.people ? ' · ilości przeliczone ×' + fmtNum(factorOf(r)) : '');
+  if (document.activeElement !== $('rvServings')) $('rvServings').value = r.servings;
+  if (document.activeElement !== $('rvPeople')) $('rvPeople').value = r.people;
+  $('rvServings').classList.toggle('invalid', !r.servingsKnown);
+  $('rvWarn').classList.toggle('hidden', !!r.servingsKnown);
+  $('rvText').textContent = r.text || '(brak zapisanej treści — pozycje dodane ręcznie)';
+}
+
+function renderSaved() {
+  const box = $('savedList');
+  box.textContent = '';
+  $('savedCount').textContent = state.recipes.length;
+  if (!state.recipes.length) { box.append(el('p', { class: 'counter', text: 'Brak zapisanych przepisów.' })); return; }
+  const sorted = state.recipes.slice().sort((a, b) => (b.created || '').localeCompare(a.created || ''));
+  for (const r of sorted) {
+    const done = r.items.filter(i => i.checked).length;
+    const open = el('button', { class: 'open', type: 'button', onclick: () => openRecipe(r.id) },
+      r.name, el('small', { text: fmtDate(r.created) + ' · ' + done + ' / ' + r.items.length + ' odhaczone · na ' + r.people + ' os.' }));
+    box.append(el('div', { class: 'saved-row' + (r.id === state.activeId ? ' active' : '') }, open, iconBtn(TRASH_SVG, 'Usuń przepis: ' + r.name, () => askDeleteRecipe(r))));
+  }
+}
+
+function renderAll() { renderRecipe(); renderItems(); updateProgress(); renderShopping(); renderSaved(); }
+
+function openRecipe(id) {
+  state.activeId = id; pasteOpen = false; save();
+  $('textDetails').open = false; $('savedDetails').open = false;
+  $('shopping').classList.add('hidden'); $('toggleShopping').textContent = 'Pokaż listę zakupów'; $('toggleShopping').setAttribute('aria-expanded', 'false');
+  $('copyFallback').classList.add('hidden'); showParseMsg('');
+  renderAll();
+  $('recipeView').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 
 let toastTimer;
 function toast(msg) {
@@ -552,13 +640,20 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
 }
 
-/* ---------- Własne okno potwierdzenia ---------- */
-function confirmBox(text, okLabel) {
+/* ---------- Własne okno dialogowe (zamiast confirm/prompt) ---------- */
+function dialog(text, opts) {
+  opts = opts || {};
   return new Promise(resolve => {
-    const m = $('modal'), ok = $('modalOk'), cancel = $('modalCancel');
+    const m = $('modal'), ok = $('modalOk'), cancel = $('modalCancel'), fields = $('modalFields');
     const prevFocus = document.activeElement;
-    $('modalText').textContent = text; ok.textContent = okLabel || 'Usuń';
-    m.classList.remove('hidden'); cancel.focus();
+    $('modalText').textContent = text;
+    ok.textContent = opts.ok || 'Usuń';
+    ok.className = opts.fields ? 'primary' : 'danger';
+    fields.textContent = '';
+    const inputs = (opts.fields || []).map(f => { const i = el('input', { type: 'text', value: f.value || '' }); fields.append(el('label', null, f.label, i)); return i; });
+    m.classList.remove('hidden');
+    (inputs[0] || cancel).focus();
+    const focusables = () => [...inputs, cancel, ok];
     const done = v => {
       m.classList.add('hidden');
       ok.removeEventListener('click', onOk); cancel.removeEventListener('click', onCancel);
@@ -566,45 +661,79 @@ function confirmBox(text, okLabel) {
       if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus();
       resolve(v);
     };
-    const onOk = () => done(true), onCancel = () => done(false);
-    const onBg = e => { if (e.target === m) done(false); };
+    const onOk = () => done(opts.fields ? inputs.map(i => i.value) : true);
+    const onCancel = () => done(null);
+    const onBg = e => { if (e.target === m) done(null); };
     const onKey = e => {
-      if (e.key === 'Escape') done(false);
-      if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === ok ? cancel : ok).focus(); }
+      if (e.key === 'Escape') done(null);
+      if (e.key === 'Enter' && opts.fields && e.target.tagName === 'INPUT') { e.preventDefault(); onOk(); }
+      if (e.key === 'Tab') { // fokus zostaje w oknie
+        const f = focusables(), i = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
     };
     ok.addEventListener('click', onOk); cancel.addEventListener('click', onCancel);
     m.addEventListener('click', onBg); document.addEventListener('keydown', onKey);
   });
 }
 
-async function askDeleteItem(sec, it) {
-  if (!(await confirmBox('Usunąć „' + it.name + '” z listy?'))) return;
-  sec.items = sec.items.filter(x => x !== it);
-  if (sec.kind !== 'base' && !sec.items.length) state.sections = state.sections.filter(s => s !== sec);
+async function askDeleteItem(r, it) {
+  if (!(await dialog('Usunąć „' + it.name + '” z listy?'))) return;
+  r.items = r.items.filter(x => x !== it);
   save(); renderAll(); toast('Usunięto: ' + it.name);
 }
-async function askDeleteSection(sec) {
-  if (!(await confirmBox('Usunąć całą sekcję „' + sec.title + '” (' + sec.items.length + ' poz.)?'))) return;
-  state.sections = state.sections.filter(s => s !== sec);
-  save(); renderAll(); toast('Usunięto sekcję');
+async function editItem(r, it) {
+  const v = await dialog('Edytuj pozycję', { ok: 'Zapisz', fields: [{ label: 'Nazwa', value: it.name }, { label: 'Ilość (z przepisu, na ' + r.servings + ' os.)', value: it.q ? formatQ(it.q, 1) : it.raw }] });
+  if (!v) return;
+  const name = v[0].trim();
+  if (!name) { toast('Nazwa nie może być pusta'); return; }
+  const q = parseQty(v[1]);
+  it.name = capitalize(name); it.q = q; it.raw = q ? '' : v[1].trim();
+  save(); renderAll();
 }
+async function askDeleteRecipe(r) {
+  if (!(await dialog('Usunąć przepis „' + r.name + '” razem z jego listą zakupów?'))) return;
+  state.recipes = state.recipes.filter(x => x !== r);
+  if (state.activeId === r.id) state.activeId = null;
+  save(); renderAll(); toast('Usunięto przepis: ' + r.name);
+}
+$('renameBtn').addEventListener('click', async () => {
+  const r = active(); if (!r) return;
+  const v = await dialog('Nazwa przepisu', { ok: 'Zapisz', fields: [{ label: 'Nazwa', value: r.name }] });
+  if (v && v[0].trim()) { r.name = v[0].trim(); save(); renderAll(); }
+});
+
+/* ---------- Ustawienia przepisu ---------- */
+function numInput(id, apply) {
+  $(id).addEventListener('input', () => {
+    const r = active(), v = parseInt($(id).value, 10);
+    if (!r || !(v > 0 && v <= 500)) return;
+    apply(r, v); save(); renderItems(); renderShopping(); renderSaved();
+    $('rvMeta').textContent = 'Zapisany ' + fmtDate(r.created) + ' · ' + r.items.length + ' poz.' + (r.servings !== r.people ? ' · ilości przeliczone ×' + fmtNum(factorOf(r)) : '');
+  });
+  $(id).addEventListener('change', () => renderRecipe());
+}
+numInput('rvServings', (r, v) => { r.servings = v; r.servingsKnown = true; $('rvServings').classList.remove('invalid'); $('rvWarn').classList.add('hidden'); });
+numInput('rvPeople', (r, v) => { r.people = v; });
 
 /* ---------- Przyciski listy ---------- */
 $('toggleShopping').addEventListener('click', () => {
-  const box = $('shopping'), open = box.classList.toggle('hidden') === false;
+  const open = $('shopping').classList.toggle('hidden') === false;
   $('toggleShopping').textContent = open ? 'Ukryj listę zakupów' : 'Pokaż listę zakupów';
   $('toggleShopping').setAttribute('aria-expanded', open);
   if (open) renderShopping();
 });
 $('clearBtn').addEventListener('click', async () => {
-  if (!allItems().some(x => x.it.checked)) { toast('Nic nie jest zaznaczone'); return; }
-  if (!(await confirmBox('Wyczyścić wszystkie zaznaczenia?', 'Wyczyść'))) return;
-  allItems().forEach(x => { x.it.checked = false; });
+  const r = active();
+  if (!r || !r.items.some(i => i.checked)) { toast('Nic nie jest zaznaczone'); return; }
+  if (!(await dialog('Wyczyścić wszystkie zaznaczenia w przepisie „' + r.name + '”?', { ok: 'Wyczyść' }))) return;
+  r.items.forEach(i => { i.checked = false; });
   save(); renderAll();
 });
 $('copyBtn').addEventListener('click', async () => {
+  const r = active(); if (!r) return;
   const list = pending();
-  const text = list.length ? list.map(p => '- ' + p.name + (p.qty ? ' — ' + p.qty : '')).join('\n') : '(wszystko kupione)';
+  const text = r.name + ' (na ' + r.people + ' os.):\n' + (list.length ? list.map(p => '- ' + p.name + (p.qty ? ' — ' + p.qty : '')).join('\n') : '(wszystko kupione)');
   $('copyFallback').classList.add('hidden');
   try {
     if (!navigator.clipboard || !window.isSecureContext) throw new Error('Schowek niedostępny');
@@ -618,122 +747,48 @@ $('copyBtn').addEventListener('click', async () => {
     try { area.setSelectionRange(0, text.length); } catch (_) {}
   }
 });
-$('people').value = state.people;
-$('people').addEventListener('input', () => {
-  const v = parseInt($('people').value, 10);
-  if (!(v > 0 && v <= 500)) return;
-  state.people = v; save(); renderAll(); updatePreviewHints();
-});
 
 /* ---------- Własna pozycja ---------- */
 $('customForm').addEventListener('submit', e => {
   e.preventDefault();
+  const r = active(); if (!r) return;
   const name = $('customName').value.trim(), qty = $('customQty').value.trim();
   if (!name) { $('customMsg').textContent = 'Wpisz nazwę pozycji.'; $('customMsg').classList.remove('hidden'); $('customName').focus(); return; }
   $('customMsg').classList.add('hidden');
-  let sec = state.sections.find(s => s.kind === 'custom');
-  if (!sec) { sec = { id: 'wlasne', title: 'Własne', kind: 'custom', items: [] }; state.sections.push(sec); }
-  sec.items.push(item(capitalize(name), qty));
+  r.items.push(mkItem(capitalize(name), qty, 'Własne'));
   save(); renderAll();
   $('customName').value = ''; $('customQty').value = ''; $('customName').focus();
   toast('Dodano: ' + capitalize(name));
 });
 
-/* ---------- Przepis: parsowanie i podgląd ---------- */
-let preview = null; // {rows:[{name, qtyText}], text}
-
+/* ---------- Wklejanie przepisu → od razu lista ---------- */
+let pasteOpen = false;
 function showParseMsg(text, isError) {
   const m = $('parseMsg'); m.textContent = text; m.classList.toggle('error', !!isError); m.classList.toggle('hidden', !text);
 }
+$('newRecipeBtn').addEventListener('click', () => { pasteOpen = true; showParseMsg(''); renderRecipe(); $('recipeText').focus(); });
+$('cancelPasteBtn').addEventListener('click', () => { pasteOpen = false; showParseMsg(''); renderRecipe(); });
 
 $('parseBtn').addEventListener('click', () => {
   const text = $('recipeText').value;
   if (!text.trim()) { showParseMsg('Najpierw wklej przepis lub listę składników.', true); return; }
-  const r = parseRecipe(text);
-  if (r.onlyUrl) {
-    showParseMsg('Nie mogę pobrać przepisu z linku. Otwórz stronę z przepisem, skopiuj jego treść (przynajmniej listę składników) i wklej ją tutaj.', true);
-    $('preview').classList.add('hidden'); return;
-  }
-  if (!r.items.length) {
-    showParseMsg('Nie rozpoznano żadnych składników. Upewnij się, że każdy składnik jest w osobnej linii (np. „500 g mięsa”). Możesz też dodać pozycje ręcznie w podglądzie.', true);
-  } else {
-    let msg = 'Rozpoznano ' + r.items.length + ' poz.';
-    msg += r.servings ? ' Wykryto liczbę porcji: ' + r.servings + '.' : ' Nie znaleziono liczby porcji — wpisz, na ile osób jest przepis.';
-    if (r.hadUrl) msg += ' Linki w tekście zostały pominięte.';
-    showParseMsg(msg, false);
-  }
-  preview = { text, rows: r.items.map(it => ({ name: it.name, qtyText: it.q ? formatQ(it.q, 1) : it.raw })) };
-  $('pvName').value = r.title;
-  $('pvServings').value = r.servings || '';
-  $('pvServingsLabel').textContent = r.servings ? 'Przepis jest na (osób) — wykryto w przepisie' : 'Przepis jest na (osób) — nie podano w przepisie, wpisz';
-  $('pvServings').classList.toggle('invalid', !r.servings);
-  if (!preview.rows.length) preview.rows.push({ name: '', qtyText: '' });
-  renderPreview();
-  $('preview').classList.remove('hidden');
-  $('preview').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
-$('clearRecipeBtn').addEventListener('click', () => { $('recipeText').value = ''; showParseMsg(''); $('recipeText').focus(); });
-
-function pvFactor() { const s = parseInt($('pvServings').value, 10); return s > 0 ? state.people / s : null; }
-function hintFor(row) {
-  const f = pvFactor(), q = parseQty(row.qtyText);
-  if (!row.qtyText.trim()) return { t: 'bez ilości', warn: false };
-  if (!q) return { t: 'nie przeliczam (brak liczby): ' + row.qtyText, warn: false };
-  if (f == null) return { t: 'wpisz liczbę porcji, żeby przeliczyć', warn: true };
-  return { t: '→ na ' + state.people + ' os.: ' + formatQ(q, f), warn: false };
-}
-function renderPreview() {
-  const box = $('pvRows'); box.textContent = '';
-  preview.rows.forEach((row, i) => {
-    const hint = el('div', { class: 'hint' });
-    const setHint = () => { const h = hintFor(row); hint.textContent = h.t; hint.classList.toggle('warn', h.warn); };
-    const name = el('input', { type: 'text', value: row.name, 'aria-label': 'Nazwa składnika ' + (i + 1), placeholder: 'Nazwa' });
-    const qty = el('input', { type: 'text', class: 'q', value: row.qtyText, 'aria-label': 'Ilość składnika ' + (i + 1) + ' (z przepisu)', placeholder: 'Ilość' });
-    name.addEventListener('input', () => { row.name = name.value; name.classList.remove('invalid'); });
-    qty.addEventListener('input', () => { row.qtyText = qty.value; setHint(); });
-    const del = trashBtn('Usuń z podglądu: ' + (row.name || 'pozycja'), () => { preview.rows.splice(i, 1); renderPreview(); });
-    const wrap = el('div', { class: 'preview-row' }, name, qty, del, hint);
-    wrap.dataset.idx = i; wrap._setHint = setHint;
-    setHint();
-    box.append(wrap);
-  });
-  if (!preview.rows.length) box.append(el('p', { class: 'counter', text: 'Brak pozycji w podglądzie.' }));
-  updateScaleInfo();
-}
-function updateScaleInfo() {
-  const s = parseInt($('pvServings').value, 10);
-  $('pvScaleInfo').textContent = s > 0
-    ? 'Ilości w polach są z przepisu (na ' + s + ' os.). Na liście pojawią się przeliczone na ' + state.people + ' os. (×' + fmtNum(state.people / s) + ').'
-    : 'Ilości w polach są z przepisu. Podaj liczbę porcji, by je przeliczyć na ' + state.people + ' os.';
-}
-function updatePreviewHints() {
-  if (!preview) return;
-  document.querySelectorAll('#pvRows .preview-row').forEach(r => r._setHint && r._setHint());
-  updateScaleInfo();
-}
-$('pvServings').addEventListener('input', () => { $('pvServings').classList.toggle('invalid', !(parseInt($('pvServings').value, 10) > 0)); updatePreviewHints(); });
-$('pvAddRow').addEventListener('click', () => {
-  preview.rows.push({ name: '', qtyText: '' }); renderPreview();
-  const inputs = $('pvRows').querySelectorAll('input[type=text]'); if (inputs.length >= 2) inputs[inputs.length - 2].focus();
-});
-$('pvCancel').addEventListener('click', () => { preview = null; $('preview').classList.add('hidden'); showParseMsg(''); });
-$('pvConfirm').addEventListener('click', () => {
-  const servings = parseInt($('pvServings').value, 10);
-  if (!(servings > 0)) { $('pvServings').classList.add('invalid'); $('pvServings').focus(); showParseMsg('Wpisz, na ile osób jest przepis — bez tego nie da się przeliczyć ilości.', true); return; }
-  const rows = preview.rows.filter(r => r.name.trim());
-  if (!rows.length) { showParseMsg('Podgląd nie zawiera żadnej pozycji z nazwą.', true); return; }
-  const title = $('pvName').value.trim();
-  const sec = {
-    id: newId(), kind: 'recipe',
-    title: 'Z przepisu' + (title ? ': ' + title : ''),
-    recipe: { name: title, servings, text: preview.text, added: new Date().toISOString() },
-    items: rows.map(r => { const q = parseQty(r.qtyText); return { id: newId(), name: capitalize(r.name), q, raw: q ? '' : r.qtyText.trim(), checked: false }; })
+  const p = parseRecipe(text);
+  if (p.onlyUrl) { showParseMsg('Nie mogę pobrać przepisu z linku. Otwórz stronę z przepisem, skopiuj jego treść (przynajmniej listę składników) i wklej ją tutaj.', true); return; }
+  if (!p.items.length) { showParseMsg('Nie rozpoznano żadnych składników. Upewnij się, że każdy składnik jest w osobnej linii (np. „500 g mięsa”).', true); return; }
+  const people = (active() && active().people) || 15;
+  const r = {
+    id: newId(), name: p.title || 'Przepis z ' + new Date().toLocaleDateString('pl-PL'),
+    servings: p.servings || people, servingsKnown: !!p.servings, people,
+    text: text.trim(), created: new Date().toISOString(),
+    items: p.items.map(it => ({ id: newId(), name: it.name, q: it.q, raw: it.raw, group: it.group || '', checked: false }))
   };
-  state.sections.push(sec);
-  save(); renderAll();
-  preview = null; $('preview').classList.add('hidden'); $('recipeText').value = '';
-  showParseMsg('Dodano ' + sec.items.length + ' poz. do sekcji „' + sec.title + '”.', false);
-  toast('Dodano sekcję: ' + sec.title);
+  state.recipes.push(r);
+  $('recipeText').value = '';
+  openRecipe(r.id);
+  let msg = 'Rozpoznano ' + r.items.length + ' poz.';
+  msg += p.servings ? ' Przepis na ' + p.servings + ' os., przeliczono na ' + people + ' os.' : ' Brak liczby porcji w przepisie — uzupełnij pole „Przepis jest na (osób)”.';
+  if (p.hadUrl) msg += ' Linki w tekście pominięto.';
+  showParseMsg(msg, !p.servings);
 });
 
 if (!storageOk) $('storageBanner').classList.remove('hidden');
