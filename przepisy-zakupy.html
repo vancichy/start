@@ -847,13 +847,13 @@ function renderSaved() {
   if (!state.recipes.length) { box.append(el('p', { class: 'counter', text: 'Brak zapisanych przepisów.' })); return; }
   const q = normTxt(savedQuery.trim());
   const sorted = state.recipes.filter(r => !q || normTxt(r.name).includes(q))
-    .sort((a, b) => (isMarked(b) - isMarked(a)) || (b.created || '').localeCompare(a.created || ''));
+    .sort((a, b) => (b.created || '').localeCompare(a.created || ''));
   if (!sorted.length) box.append(el('p', { class: 'counter', text: 'Brak przepisów pasujących do „' + savedQuery.trim() + '”.' }));
   for (const r of sorted) {
     const done = r.items.filter(i => i.checked).length;
     const cb = el('input', { type: 'checkbox', 'aria-label': 'Na łączoną listę: ' + r.name });
     cb.checked = isMarked(r);
-    cb.addEventListener('change', () => { setMarked(r, cb.checked); save(); renderAll(); toast(cb.checked ? 'Dodano do łączonej listy: ' + r.name : 'Zdjęto z łączonej listy: ' + r.name); });
+    cb.addEventListener('change', () => { setMarked(r, cb.checked); save(); cb.closest('.saved-row').classList.toggle('marked', cb.checked); stayInArchive(renderMarks); toast(cb.checked ? 'Dodano do łączonej listy: ' + r.name : 'Zdjęto z łączonej listy: ' + r.name); });
     const isOpen = r.id === state.activeId && !state.comboOpen;
     const open = el('button', { class: 'open', type: 'button', onclick: () => openRecipe(r.id), 'aria-current': isOpen ? 'true' : null },
       r.name, isOpen ? el('span', { class: 'tag', text: 'wyświetlany wyżej' }) : null,
@@ -1002,6 +1002,17 @@ function renderCombo() {
   renderComboRecipes(); renderComboItems();
 }
 
+// Po zmianie znaczników odśwież tylko to, co od nich zależy (bez przebudowy archiwum)
+function renderMarks() {
+  renderRecipe(); renderCombo(); updateProgress(); renderComboCard();
+  $('markAllBtn').textContent = state.recipes.length && state.recipes.every(isMarked) ? 'Odznacz wszystkie' : 'Zaznacz wszystkie';
+}
+// Archiwum zostaje w tym samym miejscu ekranu, choć zmienia się wysokość kart nad nim
+function stayInArchive(fn) {
+  const anchor = $('savedDetails'), top = anchor.getBoundingClientRect().top;
+  fn();
+  window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+}
 function renderAll() { renderRecipe(); renderItems(); renderCombo(); updateProgress(); renderShopping(); renderSaved(); renderComboCard(); }
 
 function openRecipe(id) {
@@ -1257,7 +1268,7 @@ $('savedSearch').addEventListener('input', () => { savedQuery = $('savedSearch')
 $('markAllBtn').addEventListener('click', () => {
   const allMarked = state.recipes.every(isMarked);
   state.marked = allMarked ? [] : state.recipes.map(r => r.id);
-  save(); renderAll();
+  save(); stayInArchive(renderAll);
 });
 
 /* ---------- Własna pozycja w przepisie ---------- */
