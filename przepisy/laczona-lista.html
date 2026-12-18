@@ -101,6 +101,8 @@
   #modal .row { justify-content: flex-end; }
   #modal .fields label { display: block; margin-bottom: 10px; color: var(--muted); font-size: .9rem; }
   #modal .fields input { margin-top: 4px; }
+  #modal .box.wide { max-width: 640px; }
+  #modal .fields textarea { margin-top: 4px; width: 100%; min-height: 200px; font: .78rem/1.35 ui-monospace, Menlo, monospace; }
   #toast { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 10px; max-width: 90vw; z-index: 60; display: flex; gap: 12px; align-items: center; }
   #toast button { min-height: 32px; padding: 2px 10px; background: transparent; color: var(--bg); border-color: var(--bg); }
   .group-title { margin: 14px 0 0; font-size: .95rem; color: var(--accent); }
@@ -297,6 +299,8 @@
       <div class="tools">
         <input id="savedSearch" type="search" placeholder="Szukaj przepisu" aria-label="Szukaj przepisu" class="hidden">
         <button id="markAllBtn" class="small" type="button">Zaznacz wszystkie</button>
+        <button id="exportBtn" class="small" type="button" title="Kopia wszystkich przepisów – np. do programu na Maca">Kopia danych</button>
+        <button id="importBtn" class="small" type="button" title="Dołącz przepisy z kopii (z programu na Maca lub innego urządzenia)">Wczytaj kopię</button>
       </div>
       <p class="counter" style="margin:0 0 4px">Pole wyboru przy przepisie = przepis trafia na łączoną listę zakupów.</p>
       <div id="savedList" style="margin-top:4px"></div>
@@ -910,7 +914,8 @@ function buildCombo() {
       let L = map.get(k);
       if (!L) map.set(k, L = { key: k, name: it.name, parts: {}, notes: [], sources: [], extra: null });
       if (it.q && it.q.amount != null) {
-        const p = L.parts[it.q.unit] || (L.parts[it.q.unit] = { amount: 0, max: 0, range: false });
+        const uk = it.q.unit || 'szt'; // „2 cebule” i „2 szt. cebuli” sumują się razem
+        const p = L.parts[uk] || (L.parts[uk] = { amount: 0, max: 0, range: false });
         p.amount += it.q.amount * f; p.max += (it.q.max != null ? it.q.max : it.q.amount) * f;
         if (it.q.max != null) p.range = true;
         if (it.q.extra && !L.notes.includes(it.q.extra)) L.notes.push(it.q.extra);
@@ -1073,7 +1078,12 @@ function dialog(text, opts) {
     ok.textContent = opts.ok || 'Usuń';
     ok.className = opts.fields || opts.primary ? 'primary' : 'danger';
     fields.textContent = '';
-    const inputs = (opts.fields || []).map(f => { const i = el('input', { type: 'text', value: f.value || '', placeholder: f.placeholder || '' }); fields.append(el('label', null, f.label, i)); return i; });
+    const inputs = (opts.fields || []).map(f => {
+      const i = f.area ? el('textarea', { placeholder: f.placeholder || '', readonly: f.readonly || false, spellcheck: 'false' }) : el('input', { type: 'text', value: f.value || '', placeholder: f.placeholder || '' });
+      if (f.area) i.value = f.value || '';
+      fields.append(el('label', null, f.label, i)); return i;
+    });
+    m.querySelector('.box').classList.toggle('wide', (opts.fields || []).some(f => f.area));
     m.classList.remove('hidden');
     (inputs[0] || cancel).focus();
     if (inputs[0]) inputs[0].select();
@@ -1294,6 +1304,44 @@ $('markAllBtn').addEventListener('click', () => {
   const allMarked = state.recipes.every(isMarked);
   state.marked = allMarked ? [] : state.recipes.map(r => r.id);
   save(); stayInArchive(renderAll);
+});
+
+/* ---------- Kopia danych: wymiana z programem na Maca (Plik → Eksportuj / Importuj dane) ---------- */
+// Nowe przepisy są dopisywane, te same (po id) zastępowane wersją z kopii; zapamiętane połączenia nazw są uzupełniane.
+function mergeImport(incoming) {
+  let added = 0, replaced = 0;
+  incoming.recipes.forEach(r => {
+    const i = state.recipes.findIndex(x => x.id === r.id);
+    if (i >= 0) { state.recipes[i] = r; replaced++; } else { state.recipes.push(r); added++; }
+  });
+  ['alias', 'names'].forEach(k => { for (const key in incoming.combo[k]) if (!(key in state.combo[k])) state.combo[k][key] = incoming.combo[k][key]; });
+  return [added, replaced];
+}
+$('exportBtn').addEventListener('click', async () => {
+  const json = JSON.stringify(state);
+  const v = await dialog('Kopia wszystkich przepisów (' + state.recipes.length + '). Aby przenieść je do programu na Maca: skopiuj, w programie wybierz Plik → Importuj dane i wklej.',
+    { ok: 'Kopiuj', fields: [{ label: 'Kopia danych', value: json, area: true, readonly: true }] });
+  if (!v) return;
+  try {
+    if (!navigator.clipboard || !window.isSecureContext) throw new Error('Schowek niedostępny');
+    await navigator.clipboard.writeText(json);
+    toast('Skopiowano kopię danych');
+  } catch (e) {
+    await dialog('Nie udało się skopiować automatycznie. Tekst jest zaznaczony – skopiuj go skrótem ⌘C / Ctrl+C.', { ok: 'Gotowe', primary: true, fields: [{ label: 'Kopia danych', value: json, area: true, readonly: true }] });
+  }
+});
+$('importBtn').addEventListener('click', async () => {
+  const v = await dialog('Wklej kopię danych (z programu na Maca: Plik → Eksportuj dane). Nowe przepisy zostaną dopisane, a te same – zastąpione wersją z kopii.',
+    { ok: 'Dołącz przepisy', fields: [{ label: 'Kopia danych', value: '', area: true, placeholder: '{"recipes":[…]}' }] });
+  if (!v) return;
+  let incoming = null;
+  try { incoming = normalize(JSON.parse(v[0])); } catch (e) { incoming = null; }
+  if (!incoming) { await dialog('To nie wygląda na kopię danych przepisów – nic nie zmieniono.', { ok: 'OK', primary: true }); return; }
+  const before = JSON.stringify(state);
+  const [added, replaced] = mergeImport(incoming);
+  state = normalize(state);
+  save(); stayInArchive(renderAll);
+  toast('Dodano ' + added + ' ' + recipeWord(added) + ', zaktualizowano ' + replaced, () => { state = normalize(JSON.parse(before)); save(); renderAll(); });
 });
 
 /* ---------- Własna pozycja w przepisie ---------- */

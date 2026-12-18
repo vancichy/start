@@ -1,0 +1,718 @@
+{
+ "recipes": [
+  {
+   "title": "Gulasz",
+   "servings": 4,
+   "items": [
+    {
+     "name": "Mięsa wołowego",
+     "q": {
+      "amount": 500,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Cebule",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Czosnku",
+     "q": {
+      "amount": 3,
+      "max": null,
+      "unit": "zabek",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Papryka",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Sól, pieprz",
+     "q": null,
+     "raw": "do smaku",
+     "group": ""
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Bigos",
+   "servings": 15,
+   "items": [
+    {
+     "name": "Łopatki wieprzowej",
+     "q": {
+      "amount": 1050,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Mięsa"
+    },
+    {
+     "name": "Kiełbasy",
+     "q": {
+      "amount": 900,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Mięsa"
+    },
+    {
+     "name": "Boczku wędzonego",
+     "q": {
+      "amount": 450,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Mięsa"
+    },
+    {
+     "name": "Kapusty kiszonej",
+     "q": {
+      "amount": 3000,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Kapusta"
+    },
+    {
+     "name": "Kapusty białej",
+     "q": {
+      "amount": 1500,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Kapusta"
+    },
+    {
+     "name": "Majeranku",
+     "q": {
+      "amount": 8,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Przyprawy"
+    },
+    {
+     "name": "Liście laurowe",
+     "q": {
+      "amount": 4,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Przyprawy"
+    },
+    {
+     "name": "Sól i pieprz",
+     "q": null,
+     "raw": "do smaku",
+     "group": "Przyprawy"
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Naleśniki",
+   "servings": 6,
+   "items": [
+    {
+     "name": "Mąki",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "szklanka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Jajka",
+     "q": {
+      "amount": 3,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mleka",
+     "q": {
+      "amount": 500,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Soli",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "szczypta",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Oleju",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "lyzka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Ciasto drożdżowe",
+   "servings": 8,
+   "items": [
+    {
+     "name": "Mąki",
+     "q": {
+      "amount": 500,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Drożdży",
+     "q": {
+      "amount": 25,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mleka (ciepłego)",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "szklanka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Cukru",
+     "q": {
+      "amount": 100,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "",
+   "servings": null,
+   "items": [],
+   "onlyUrl": true,
+   "hadUrl": true
+  },
+  {
+   "title": "Zupa pomidorowa",
+   "servings": null,
+   "items": [
+    {
+     "name": "Bulionu",
+     "q": {
+      "amount": 1000,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Pomidorów z puszki",
+     "q": {
+      "amount": 400,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Śmietany 18%",
+     "q": {
+      "amount": 100,
+      "max": null,
+      "unit": "ml",
+      "extra": "opcjonalnie"
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Makaron",
+     "q": {
+      "amount": 200,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Natka pietruszki",
+     "q": null,
+     "raw": "do posypania",
+     "group": ""
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": true
+  },
+  {
+   "title": "Sałatka",
+   "servings": null,
+   "items": [
+    {
+     "name": "Ogórek (duże)",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "szt",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Pomidory",
+     "q": {
+      "amount": 3,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Cebuli czerwonej",
+     "q": {
+      "amount": 0.5,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Czosnku",
+     "q": {
+      "amount": 2,
+      "max": 3,
+      "unit": "zabek",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Soli",
+     "q": {
+      "amount": 1.5,
+      "max": null,
+      "unit": "lyzeczka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Oliwa z oliwek",
+     "q": null,
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Sera feta",
+     "q": {
+      "amount": 1500,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "",
+   "servings": null,
+   "items": [
+    {
+     "name": "Masła",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "lyzka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mąki",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "lyzka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Na sos"
+    },
+    {
+     "name": "Mleka",
+     "q": {
+      "amount": 250,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Na sos"
+    },
+    {
+     "name": "Parmezanu",
+     "q": {
+      "amount": 50,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Na sos"
+    },
+    {
+     "name": "Makaronu",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "opak",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Na sos"
+    },
+    {
+     "name": "Rosołowa",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "kostka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": "Na sos"
+    }
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  }
+ ],
+ "qty": [
+  {
+   "q": {
+    "amount": 1500,
+    "max": null,
+    "unit": "g",
+    "extra": ""
+   },
+   "f1": "1,5 kg",
+   "f3": "3,56 kg",
+   "force": "1,5 kg"
+  },
+  {
+   "q": {
+    "amount": 2,
+    "max": null,
+    "unit": "lyzka",
+    "extra": ""
+   },
+   "f1": "2 łyżki",
+   "f3": "4,5 łyżki",
+   "force": "2 łyżki"
+  },
+  {
+   "q": null,
+   "f1": "",
+   "f3": "",
+   "force": ""
+  },
+  {
+   "q": null,
+   "f1": "",
+   "f3": "",
+   "force": ""
+  },
+  {
+   "q": {
+    "amount": 3,
+    "max": null,
+    "unit": "",
+    "extra": ""
+   },
+   "f1": "3",
+   "f3": "8",
+   "force": "3"
+  },
+  {
+   "q": {
+    "amount": 0.5,
+    "max": null,
+    "unit": "szklanka",
+    "extra": ""
+   },
+   "f1": "0,5 szklanki",
+   "f3": "1 szklanka",
+   "force": "0,5 szklanki"
+  },
+  {
+   "q": {
+    "amount": 2,
+    "max": 3,
+    "unit": "zabek",
+    "extra": ""
+   },
+   "f1": "2–3 ząbki",
+   "f3": "5–8 ząbków",
+   "force": "2–3 ząbki"
+  },
+  {
+   "q": {
+    "amount": 200,
+    "max": null,
+    "unit": "g",
+    "extra": ""
+   },
+   "f1": "200 g",
+   "f3": "475 g",
+   "force": "200 g"
+  },
+  {
+   "q": {
+    "amount": 1.5,
+    "max": null,
+    "unit": "lyzeczka",
+    "extra": ""
+   },
+   "f1": "1,5 łyżeczki",
+   "f3": "3,5 łyżeczki",
+   "force": "1,5 łyżeczki"
+  },
+  {
+   "q": {
+    "amount": 750,
+    "max": null,
+    "unit": "ml",
+    "extra": ""
+   },
+   "f1": "750 ml",
+   "f3": "1,78 l",
+   "force": "750 ml"
+  },
+  {
+   "q": {
+    "amount": 500,
+    "max": null,
+    "unit": "ml",
+    "extra": "mleka"
+   },
+   "f1": "500 ml mleka",
+   "f3": "1,19 l mleka",
+   "force": "500 ml mleka"
+  },
+  {
+   "q": {
+    "amount": 12,
+    "max": null,
+    "unit": "szt",
+    "extra": ""
+   },
+   "f1": "12 szt.",
+   "f3": "29 szt.",
+   "force": "12 szt."
+  },
+  {
+   "q": {
+    "amount": 0.3333333333333333,
+    "max": null,
+    "unit": "puszka",
+    "extra": ""
+   },
+   "f1": "0,33 puszki",
+   "f3": "1 puszka",
+   "force": "1 puszka"
+  },
+  {
+   "q": null,
+   "f1": "",
+   "f3": "",
+   "force": ""
+  }
+ ],
+ "names": [
+  {
+   "key": "cebul",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "cebul",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "cebul",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "kapust kiszon",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "kapust kiszon",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "sol pieprz",
+   "cat": "Przyprawy"
+  },
+  {
+   "key": "sol pieprz",
+   "cat": "Przyprawy"
+  },
+  {
+   "key": "zab czosn",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "czosn",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "jaj",
+   "cat": "Nabiał i jajka"
+  },
+  {
+   "key": "jaj",
+   "cat": "Nabiał i jajka"
+  },
+  {
+   "key": "ziemnia",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "ziemnia",
+   "cat": "Warzywa i owoce"
+  },
+  {
+   "key": "papry slod mielon",
+   "cat": "Przyprawy"
+  },
+  {
+   "key": "kost rosolow",
+   "cat": "Spiżarnia"
+  },
+  {
+   "key": "bul tart",
+   "cat": "Spiżarnia"
+  },
+  {
+   "key": "mies wolow",
+   "cat": "Mięso i ryby"
+  },
+  {
+   "key": "mak",
+   "cat": "Spiżarnia"
+  },
+  {
+   "key": "smietan 18",
+   "cat": "Nabiał i jajka"
+  },
+  {
+   "key": "papier pieczeni",
+   "cat": "Inne"
+  },
+  {
+   "key": "lisc laurow",
+   "cat": "Przyprawy"
+  },
+  {
+   "key": "chleb",
+   "cat": "Pieczywo"
+  }
+ ]
+}
