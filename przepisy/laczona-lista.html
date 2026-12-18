@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Przepisy – łączona lista zakupów</title>
-<meta name="claude:search" content="Aplikacja, która z wklejonych przepisów robi listy zakupów i przelicza ilości na liczbę osób. Przepisy w archiwum można oznaczyć i połączyć w jedną listę zakupów, w której te same składniki sumują się i są pogrupowane według działów sklepu. Łączoną listę można edytować: zmieniać nazwy i ilości, usuwać i dopisywać pozycje, odhaczać kupione. Działa na telefonie, ma tryb ciemny i kopiowanie listy.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
+<meta name="claude:search" content="Aplikacja, która z wklejonych przepisów robi listy zakupów i przelicza ilości na liczbę osób. Przepisy w archiwum można oznaczyć i połączyć w jedną listę zakupów, w której te same składniki sumują się i są pogrupowane według działów sklepu. Łączoną listę można edytować: zmieniać nazwy i ilości, usuwać i dopisywać pozycje, odhaczać kupione. Działa na telefonie i jako aplikacja na komputer (z menu, skrótami i drukowaniem), ma tryb ciemny i kopiowanie listy.">
 
 <style>
   :root {
@@ -133,23 +134,43 @@
   .combo-cta .txt { flex: 1 1 200px; }
   .combo-cta .txt b { display: block; font-size: 1.05rem; }
   .combo-cta .txt span { color: var(--muted); font-size: .9rem; }
+  .desk-only { display: none; }
+  .is-desktop .desk-only { display: inline-block; }
+  .is-desktop main { max-width: 820px; }
+  @media print {
+    :root { --bg: #fff; --card: #fff; --text: #000; --muted: #444; --line: #bbb; --accent: #000; --accent-soft: #eee; --shadow: none; color-scheme: light; }
+    body { background: #fff; padding: 0; font-size: 12pt; }
+    main { max-width: none; padding: 0; }
+    .no-print, button, .icon-btn, .tools, .row, .settings, #rvWarn, #cvHidden, #copyFallback, #cvCopyFallback, #shopping, .saved-ok, #toast, #modal { display: none !important; }
+    .card { border: 0; padding: 0; margin: 0 0 8pt; }
+    #cvRecipes .saved-row { border: 0; }
+    #cvRecipes button.open { display: block !important; padding: 0; font-weight: 600; }
+    #cvRecipes button.open small { display: inline; font-weight: 400; margin-left: 6pt; }
+    #cvRecipes .persons input { border: 0; width: auto !important; padding: 0; min-height: 0; }
+    ul.items li { break-inside: avoid; }
+    .check { min-height: 0; padding: 2pt 0; }
+    .check input { width: 12pt; height: 12pt; margin: 0 6pt 0 0; }
+    li.done { display: none; }
+    .group-title { break-after: avoid; }
+  }
   @media (prefers-reduced-motion: reduce) { .progress > div, details > summary::before { transition: none; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="card sticky">
+  <div class="no-print card sticky">
     <div class="headrow">
       <h1>Przepisy – lista zakupów</h1>
       <span id="syncStatus" class="sync" role="status"></span>
+      <button id="installBtn" class="small hidden" type="button"></button>
     </div>
     <div class="progress" role="progressbar" aria-label="Postęp zakupów" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="bar"></div></div>
     <div class="counter" id="counter">Brak otwartego przepisu</div>
   </div>
-  <div id="storageBanner" class="banner hidden" role="alert">Pamięć przeglądarki (localStorage) jest niedostępna — zmiany będą działać, ale znikną po odświeżeniu strony.</div>
+  <div id="storageBanner" class="no-print banner hidden" role="alert">Pamięć przeglądarki (localStorage) jest niedostępna — zmiany będą działać, ale znikną po odświeżeniu strony.</div>
 
   <!-- Wklejanie przepisu -->
-  <div class="card" id="pasteCard">
+  <div class="no-print card" id="pasteCard">
     <button id="newRecipeBtn" class="primary hidden" style="width:100%">+ Wklej nowy przepis</button>
     <div id="pasteBox">
       <h2>Wklej przepis</h2>
@@ -185,6 +206,7 @@
         <button id="toggleShopping" class="primary grow" aria-expanded="false" aria-controls="shopping">Pokaż listę zakupów</button>
         <button id="copyBtn" class="grow">Kopiuj listę</button>
         <button id="clearBtn" class="grow">Wyczyść zaznaczenia</button>
+        <button id="printBtn" class="grow desk-only" type="button">Drukuj</button>
       </div>
       <div id="shopping" class="hidden" aria-live="polite">
         <p style="margin:10px 0 0"><strong>Do kupienia: <span id="shopCount">0</span></strong></p>
@@ -200,7 +222,7 @@
       <div id="items"></div>
     </div>
 
-    <div class="card">
+    <div class="card no-print">
       <h2>Dodaj własną pozycję</h2>
       <form id="customForm" class="row" style="margin-top:8px" autocomplete="off">
         <input id="customName" class="grow" type="text" placeholder="Nazwa, np. ogórki kiszone" aria-label="Nazwa pozycji">
@@ -210,7 +232,7 @@
       <div id="customMsg" class="msg error hidden" role="alert"></div>
     </div>
 
-    <div class="card">
+    <div class="card no-print">
       <details id="textDetails">
         <summary>Pokaż treść przepisu</summary>
         <pre class="recipe-text" id="rvText"></pre>
@@ -227,6 +249,7 @@
       <div class="row" style="margin-top:10px">
         <button id="cvCopy" class="primary grow" type="button">Kopiuj listę</button>
         <button id="cvClear" class="grow" type="button">Wyczyść zaznaczenia</button>
+        <button id="cvPrint" class="grow desk-only" type="button">Drukuj</button>
       </div>
       <div class="tools">
         <button id="cvGroup" class="small" type="button" aria-pressed="true">Działy sklepu</button>
@@ -243,7 +266,7 @@
       <div id="cvHidden"></div>
     </div>
 
-    <div class="card">
+    <div class="card no-print">
       <h2>Dopisz do łączonej listy</h2>
       <form id="comboForm" class="row" style="margin-top:8px" autocomplete="off">
         <input id="comboName" class="grow" type="text" placeholder="Nazwa, np. papier do pieczenia" aria-label="Nazwa pozycji">
@@ -253,7 +276,7 @@
       <div id="comboMsg" class="msg error hidden" role="alert"></div>
     </div>
 
-    <div class="card">
+    <div class="card no-print">
       <div class="row">
         <button id="cvReset" class="grow" type="button">Zacznij nową łączoną listę</button>
       </div>
@@ -262,13 +285,13 @@
   </div>
 
   <!-- Skrót do łączonej listy -->
-  <div class="card combo-cta" id="comboCard">
+  <div class="no-print card combo-cta" id="comboCard">
     <div class="txt"><b>Łączona lista zakupów</b><span id="comboCardInfo"></span></div>
     <button id="openComboBtn" class="primary" type="button">Otwórz</button>
   </div>
 
   <!-- Archiwum -->
-  <div class="card">
+  <div class="card no-print">
     <details id="savedDetails">
       <summary>Zapisane przepisy (<span id="savedCount">0</span>)</summary>
       <div class="tools">
@@ -781,6 +804,7 @@ function renderItems() {
   }
 }
 
+let desktop = null; // API okna aplikacji na komputer (tylko po instalacji)
 function updateProgress() {
   const bar = $('bar');
   let done = 0, all = 0, label = '';
@@ -789,13 +813,14 @@ function updateProgress() {
     done = lines.filter(l => l.checked).length; all = lines.length; label = 'Łączona lista';
   } else {
     const r = active();
-    if (!r) { bar.style.width = '0'; $('counter').textContent = 'Wklej przepis albo otwórz zapisany'; return; }
+    if (!r) { bar.style.width = '0'; $('counter').textContent = 'Wklej przepis albo otwórz zapisany'; if (desktop) desktop.app.dock.setBadge('').catch(() => {}); return; }
     done = r.items.filter(i => i.checked).length; all = r.items.length; label = r.name;
   }
   const pct = all ? Math.round(done / all * 100) : 0;
   bar.style.width = pct + '%';
   document.querySelector('.progress').setAttribute('aria-valuenow', pct);
   $('counter').textContent = label + ': ' + done + ' / ' + all + ' odhaczone';
+  if (desktop) desktop.app.dock.setBadge(all - done > 0 ? String(all - done) : '').catch(() => {});
 }
 function pending() { const r = active(); return r ? r.items.filter(i => !i.checked).map(i => ({ name: i.name, qty: qtyText(i, r) })) : []; }
 function renderShopping() {
@@ -1323,9 +1348,80 @@ addEventListener('claude:export', e => {
   e.detail.setRows('#cvItems', buildCombo().filter(l => !l.hidden).map(l => ({ 'Dział': l.cat, 'Produkt': l.name, 'Ilość': l.qty, 'Kupione': l.checked ? 'tak' : 'nie', 'Skąd': sourceText(l) })));
 });
 
+/* ================= Aplikacja na komputer (instalowana z aplikacji Claude) ================= */
+// Ikona: brązowy kafelek z kartką listy zakupów i zielonym „ptaszkiem”
+function drawIcon() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  g.fillStyle = '#8a4b1f'; rr(8, 8, 240, 240, 54); g.fill();
+  g.fillStyle = '#fffaf3'; rr(62, 40, 132, 176, 14); g.fill();
+  g.strokeStyle = '#c9b8a6'; g.lineWidth = 9; g.lineCap = 'round';
+  [92, 128, 164].forEach(y => { g.beginPath(); g.moveTo(112, y); g.lineTo(172, y); g.stroke(); });
+  g.strokeStyle = '#8a4b1f'; g.lineWidth = 6;
+  [92, 128, 164].forEach(y => { rr(78, y - 11, 22, 22, 5); g.stroke(); });
+  g.strokeStyle = '#2e7d32'; g.lineWidth = 9; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(80, 91); g.lineTo(88, 99); g.lineTo(104, 79); g.stroke();
+  return c.toDataURL('image/png');
+}
+function newRecipeCmd() {
+  if ($('pasteBox').classList.contains('hidden')) $('newRecipeBtn').click();
+  $('pasteCard').scrollIntoView({ block: 'start' }); $('recipeText').focus();
+}
+function copyCmd() { (state.comboOpen ? $('cvCopy') : $('copyBtn')).click(); }
+async function printCmd() {
+  if (!desktop) return;
+  if (!state.comboOpen && !active()) { toast('Otwórz przepis albo łączoną listę, żeby wydrukować'); return; }
+  try { await desktop.window.print(); }
+  catch (e) { toast('Nie udało się otworzyć drukowania – kliknij w okno aplikacji i spróbuj jeszcze raz'); }
+}
+function archiveCmd() { $('savedDetails').open = true; $('savedDetails').scrollIntoView({ block: 'start' }); }
+function searchCmd() { archiveCmd(); $('savedSearch').classList.remove('hidden'); $('savedSearch').focus(); }
+
+async function initDesktop() {
+  if (!window.claude || typeof window.claude.use !== 'function') return;
+  let d = null;
+  try { d = await window.claude.use('desktop'); } catch (e) { d = null; }
+  if (!d) return;
+  if (!d.window) { // przeglądarka / panel claude.ai: tylko przycisk instalacji
+    const btn = $('installBtn');
+    const offer = st => {
+      if (st === 'opened' || st === 'cancelled') return;
+      const canOpen = st === 'installed' && d.install.open;
+      btn.classList.toggle('hidden', !(canOpen || st === 'available'));
+      btn.textContent = canOpen ? 'Otwórz aplikację na komputerze' : 'Zainstaluj na komputerze';
+      btn.onclick = () => d.install[canOpen ? 'open' : 'request']().then(offer, () => toast('Nie udało się – spróbuj z aplikacji Claude na komputerze'));
+    };
+    offer(await d.install.state().catch(() => 'unavailable'));
+    return;
+  }
+  desktop = d;
+  document.documentElement.classList.add('is-desktop');
+  d.app.dock.setIcon(drawIcon()).catch(() => {});
+  d.window.setOptions({ width: 900, height: 860, minWidth: 380, minHeight: 480 }).catch(() => {});
+  d.Menu.setApplicationMenu([
+    { label: 'Plik', submenu: [
+      { label: 'Wklej nowy przepis', accelerator: 'CmdOrCtrl+N', click: newRecipeCmd },
+      { type: 'separator' },
+      { label: 'Kopiuj listę zakupów', accelerator: 'CmdOrCtrl+Shift+C', click: copyCmd },
+      { label: 'Drukuj listę zakupów…', accelerator: 'CmdOrCtrl+P', click: printCmd }
+    ] },
+    { role: 'editMenu' },
+    { label: 'Widok', submenu: [
+      { label: 'Łączona lista zakupów', accelerator: 'CmdOrCtrl+L', click: () => openCombo() },
+      { label: 'Zapisane przepisy', accelerator: 'CmdOrCtrl+Shift+A', click: archiveCmd },
+      { label: 'Szukaj przepisu', accelerator: 'CmdOrCtrl+F', click: searchCmd }
+    ] }
+  ]).catch(() => {});
+  updateProgress();
+}
+$('printBtn').addEventListener('click', printCmd);
+$('cvPrint').addEventListener('click', printCmd);
+
 if (!storageOk) $('storageBanner').classList.remove('hidden');
 renderAll();
 initCloud();
+initDesktop();
 }
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#recipeText,#customName,#customQty,#comboName,#comboQty').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
