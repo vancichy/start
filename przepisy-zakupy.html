@@ -116,8 +116,9 @@
   .saved-row:first-child { border-top: 0; }
   .saved-row .open { flex: 1; text-align: left; border: 0; background: transparent; padding: 8px 4px; min-width: 0; overflow-wrap: anywhere; }
   .saved-row .open small { display: block; color: var(--muted); }
-  .saved-row.active .open { font-weight: 700; }
-  .saved-row.active .open::after { content: ' (otwarty)'; font-weight: 400; color: var(--muted); font-size: .85rem; }
+  .saved-row.active { box-shadow: inset 3px 0 0 var(--accent); }
+  .saved-row.active .open { padding-left: 10px; }
+  .saved-ok { color: var(--ok); font-size: .9rem; margin-top: 2px; }
   .saved-row.marked { background: var(--accent-soft); border-radius: 8px; }
   .mark { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; cursor: pointer; }
   .mark input { width: 24px; height: 24px; accent-color: var(--accent); margin: 0; }
@@ -154,7 +155,7 @@
       <h2>Wklej przepis</h2>
       <textarea id="recipeText" style="margin-top:8px" aria-label="Wklej przepis" placeholder="Wklej cały przepis albo samą listę składników, np.&#10;Gulasz (4 porcje)&#10;Składniki:&#10;500 g mięsa&#10;2 cebule&#10;sól, pieprz do smaku"></textarea>
       <div class="row" style="margin-top:8px">
-        <button id="parseBtn" class="primary grow">Utwórz listę zakupów</button>
+        <button id="parseBtn" class="primary grow">Rozpoznaj składniki i zapisz…</button>
         <button id="cancelPasteBtn" class="hidden">Anuluj</button>
       </div>
     </div>
@@ -169,6 +170,7 @@
         <button class="icon-btn edit-btn" id="renameBtn" type="button" aria-label="Zmień nazwę przepisu" title="Zmień nazwę"></button>
       </div>
       <div class="counter" id="rvMeta"></div>
+      <div class="saved-ok">✓ Zapisany w archiwum – każda zmiana (ilości, odhaczenia, nazwy) zapisuje się sama, nie trzeba nic klikać.</div>
       <div class="settings">
         <label for="rvServings">Przepis jest na (osób)</label>
         <input id="rvServings" class="num" type="number" inputmode="numeric" min="1" max="500" step="1">
@@ -655,6 +657,7 @@ function save() {
       if (!saveFailedShown) { saveFailedShown = true; $('storageBanner').textContent = 'Nie udało się zapisać zmian w pamięci przeglądarki (brak miejsca lub blokada).'; $('storageBanner').classList.remove('hidden'); }
     }
   }
+  if (!cloud.ref) setSync('✓ Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + (storageOk ? ' (na tym urządzeniu)' : ''));
   cloudSave();
 }
 
@@ -680,7 +683,7 @@ async function cloudFlush() {
   const json = JSON.stringify(state);
   if (json === cloud.lastJson) return;
   cloud.writing = true; setSync('Zapisywanie…');
-  try { await cloud.ref.set({ state: json }); cloud.lastJson = json; setSync('Zapisane w chmurze'); }
+  try { await cloud.ref.set({ state: json }); cloud.lastJson = json; setSync('✓ Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }) + ' (w chmurze)'); }
   catch (e) { setSync(e && e.code === 'quota_exceeded' ? 'Brak miejsca w chmurze' : 'Nie zapisano w chmurze – zmiany są tylko na tym urządzeniu', true); }
   finally { cloud.writing = false; if (cloud.again) { cloud.again = false; cloudFlush(); } }
 }
@@ -706,7 +709,7 @@ async function initCloud() {
     const [d, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     db = d; id = d && user ? await user.id() : null;
   } catch (e) { db = null; }
-  if (!db || !id) { setSync('Zapis tylko na tym urządzeniu'); return; }
+  if (!db || !id) { setSync('Zapis na tym urządzeniu'); return; }
   const ref = db.collection('data/users/' + id).doc(CLOUD_DOC);
   const slow = setTimeout(() => setSync('Chmura nie odpowiada – dane mogą być nieaktualne', true), 10000);
   try {
@@ -804,7 +807,7 @@ function renderShopping() {
 }
 
 function rvMetaText(r) {
-  return 'Zapisany ' + fmtDate(r.created) + ' · ' + r.items.length + ' poz.' + (r.servings !== r.people ? ' · ilości przeliczone ×' + fmtNum(factorOf(r)) : '');
+  return 'Dodany ' + fmtDate(r.created) + ' · ' + r.items.length + ' poz.' + (r.servings !== r.people ? ' · ilości przeliczone ×' + fmtNum(factorOf(r)) : '');
 }
 function renderRecipe() {
   const r = state.comboOpen ? null : active();
@@ -851,9 +854,11 @@ function renderSaved() {
     const cb = el('input', { type: 'checkbox', 'aria-label': 'Na łączoną listę: ' + r.name });
     cb.checked = isMarked(r);
     cb.addEventListener('change', () => { setMarked(r, cb.checked); save(); renderAll(); toast(cb.checked ? 'Dodano do łączonej listy: ' + r.name : 'Zdjęto z łączonej listy: ' + r.name); });
-    const open = el('button', { class: 'open', type: 'button', onclick: () => openRecipe(r.id) },
-      r.name, el('small', { text: fmtDate(r.created) + ' · ' + done + ' / ' + r.items.length + ' odhaczone · na ' + r.people + ' os.' }));
-    box.append(el('div', { class: 'saved-row' + (r.id === state.activeId && !state.comboOpen ? ' active' : '') + (isMarked(r) ? ' marked' : '') },
+    const isOpen = r.id === state.activeId && !state.comboOpen;
+    const open = el('button', { class: 'open', type: 'button', onclick: () => openRecipe(r.id), 'aria-current': isOpen ? 'true' : null },
+      r.name, isOpen ? el('span', { class: 'tag', text: 'wyświetlany wyżej' }) : null,
+      el('small', { text: fmtDate(r.created) + ' · ' + done + ' / ' + r.items.length + ' odhaczone · na ' + r.people + ' os.' }));
+    box.append(el('div', { class: 'saved-row' + (isOpen ? ' active' : '') + (isMarked(r) ? ' marked' : '') },
       el('label', { class: 'mark', title: 'Na łączoną listę zakupów' }, cb), open,
       iconBtn(TRASH_SVG, 'Usuń przepis: ' + r.name, () => askDeleteRecipe(r))));
   }
@@ -1276,15 +1281,18 @@ function showParseMsg(text, isError) {
 $('newRecipeBtn').addEventListener('click', () => { pasteOpen = true; showParseMsg(''); renderRecipe(); $('recipeText').focus(); });
 $('cancelPasteBtn').addEventListener('click', () => { pasteOpen = false; showParseMsg(''); renderRecipe(); });
 
-$('parseBtn').addEventListener('click', () => {
+$('parseBtn').addEventListener('click', async () => {
   const text = $('recipeText').value;
   if (!text.trim()) { showParseMsg('Najpierw wklej przepis lub listę składników.', true); return; }
   const p = parseRecipe(text);
   if (p.onlyUrl) { showParseMsg('Nie mogę pobrać przepisu z linku. Otwórz stronę z przepisem, skopiuj jego treść (przynajmniej listę składników) i wklej ją tutaj.', true); return; }
   if (!p.items.length) { showParseMsg('Nie rozpoznano żadnych składników. Upewnij się, że każdy składnik jest w osobnej linii (np. „500 g mięsa”).', true); return; }
   const people = state.lastPeople || 4;
+  const v = await dialog('Rozpoznano ' + p.items.length + ' ' + plural(p.items.length, ['składnik', 'składniki', 'składników', 'składnika']) + (p.servings ? ' (przepis na ' + p.servings + ' os.)' : '') + '. Jak nazwać przepis w archiwum?',
+    { ok: 'Zapisz przepis', fields: [{ label: 'Nazwa przepisu', value: p.title, placeholder: 'np. Gulasz' }] });
+  if (!v) { showParseMsg('Nie zapisano – tekst przepisu został w polu, możesz go poprawić i spróbować jeszcze raz.'); return; }
   const r = {
-    id: newId(), name: p.title || 'Przepis z ' + new Date().toLocaleDateString('pl-PL'),
+    id: newId(), name: capitalize(v[0].trim()) || p.title || 'Przepis z ' + new Date().toLocaleDateString('pl-PL'),
     servings: p.servings || people, servingsKnown: !!p.servings, people,
     text: text.trim(), created: new Date().toISOString(),
     items: p.items.map(it => ({ id: newId(), name: it.name, q: it.q, raw: it.raw, group: it.group || '', checked: false }))
@@ -1292,7 +1300,7 @@ $('parseBtn').addEventListener('click', () => {
   state.recipes.push(r);
   $('recipeText').value = '';
   openRecipe(r.id);
-  let msg = 'Rozpoznano ' + r.items.length + ' poz.';
+  let msg = '✓ Zapisano „' + r.name + '” w archiwum (' + r.items.length + ' poz.).';
   msg += p.servings ? ' Przepis na ' + p.servings + ' os., przeliczono na ' + people + ' os.' : ' Brak liczby porcji w przepisie — uzupełnij pole „Przepis jest na (osób)”.';
   if (p.hadUrl) msg += ' Linki w tekście pominięto.';
   showParseMsg(msg, !p.servings);
