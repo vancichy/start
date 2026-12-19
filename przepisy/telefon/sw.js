@@ -1,5 +1,5 @@
 // Praca bez internetu: najpierw sieć (żeby od razu dostać nową wersję), po 4 s lub bez sieci – zapisana kopia.
-const CACHE = 'przepisy-6b09f02b12';
+const CACHE = 'przepisy-4001195abf';
 const FILES = ['./', './index.html', './manifest.webmanifest', './ikona-180.png', './ikona-192.png', './ikona-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(

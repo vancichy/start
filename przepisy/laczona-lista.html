@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Przepisy – łączona lista zakupów</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": []}</script>
-<meta name="claude:search" content="Aplikacja, która z wklejonych przepisów robi listy zakupów i przelicza ilości na liczbę osób. Przepisy w archiwum można oznaczyć i połączyć w jedną listę zakupów, w której te same składniki sumują się i są pogrupowane według działów sklepu. Łączoną listę można edytować: zmieniać nazwy i ilości, usuwać i dopisywać pozycje, odhaczać kupione. Działa na telefonie i jako aplikacja na komputer (z menu, skrótami i drukowaniem), ma tryb ciemny i kopiowanie listy. Przy przepisie pokazuje sposób przygotowania krok po kroku.">
+<meta name="claude:search" content="Aplikacja, która z wklejonych przepisów robi listy zakupów i przelicza ilości na liczbę osób. Przepisy w archiwum można oznaczyć i połączyć w jedną listę zakupów, w której te same składniki sumują się i są pogrupowane według działów sklepu. Łączoną listę można edytować: zmieniać nazwy i ilości, usuwać i dopisywać pozycje, odhaczać kupione. Działa na telefonie i jako aplikacja na komputer (z menu, skrótami i drukowaniem), ma tryb ciemny, kilka zestawów kolorów i kopiowanie listy. Przy przepisie pokazuje sposób przygotowania krok po kroku.">
 
 <style>
   :root {
@@ -30,6 +30,26 @@
     --input: #2a2622; --shadow: none; --danger-ink: #1b0e0c; color-scheme: dark;
   }
   :root[data-theme=light] { color-scheme: light; }
+  /* Zestawy kolorów (jak w programie na Maca); wybór w przycisku z paletą, pamiętany na tym urządzeniu */
+  :root[data-kolory=szalwia] { --bg: #eef2ea; --card: #fbfcf9; --text: #1d2a1f; --muted: #66735f; --line: #cdd6c6; --accent: #4b7653;
+    --accent-text: #fff; --accent-soft: #dfe9dc; --danger: #b3261e; --danger-soft: #fbe9e7; --ok: #2e7d32; --track: #dbe3d5;
+    --input: #fbfcf9; --shadow: 0 1px 3px rgba(0,0,0,.08); --danger-ink: #fff; color-scheme: light; }
+  :root[data-kolory=morski] { --bg: #e8f0f5; --card: #fafcfd; --text: #132433; --muted: #5b6d7b; --line: #c6d5e0; --accent: #1e6390;
+    --accent-text: #fff; --accent-soft: #d9e7f1; --danger: #b3261e; --danger-soft: #fbe9e7; --ok: #2e7d32; --track: #d3e0ea;
+    --input: #fafcfd; --shadow: 0 1px 3px rgba(0,0,0,.08); --danger-ink: #fff; color-scheme: light; }
+  :root[data-kolory=malina] { --bg: #f7ecef; --card: #fffafb; --text: #2c1820; --muted: #7d6069; --line: #e5cbd3; --accent: #a3304f;
+    --accent-text: #fff; --accent-soft: #f5dde4; --danger: #b3261e; --danger-soft: #fbe9e7; --ok: #2e7d32; --track: #efd9df;
+    --input: #fffafb; --shadow: 0 1px 3px rgba(0,0,0,.08); --danger-ink: #fff; color-scheme: light; }
+  :root[data-kolory=grafit] { --bg: #202327; --card: #17191c; --text: #e7e9ec; --muted: #9aa1a9; --line: #353a40; --accent: #4cc2b2;
+    --accent-text: #0b1d1a; --accent-soft: #1f3a37; --danger: #ff8a80; --danger-soft: #3d1f1c; --ok: #7ccf86; --track: #353a40;
+    --input: #2a2e33; --shadow: none; --danger-ink: #1b0e0c; color-scheme: dark; }
+  #themeBtn { align-self: center; margin: -6px -8px -6px 0; }
+  #themeBtn:hover { color: var(--accent); }
+  @media (max-width: 560px) { .headrow .sync { order: 3; flex-basis: 100%; margin-top: -4px; } }
+  .theme-list { display: grid; gap: 8px; }
+  .theme-list button { text-align: left; width: 100%; }
+  .theme-list button[aria-pressed=true] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  .theme-swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 8px; vertical-align: -2px; border: 1px solid rgba(0,0,0,.2); }
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
   body {
@@ -166,6 +186,7 @@
   <div class="no-print card sticky">
     <div class="headrow">
       <h1>Przepisy – lista zakupów</h1>
+      <button id="themeBtn" class="icon-btn no-print" type="button" aria-label="Kolory aplikacji" title="Kolory aplikacji"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.8-1.9 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.3-4-7.8-9-7.8z"/><circle cx="7.5" cy="11" r="1.2" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.2" fill="currentColor"/><circle cx="15" cy="7.5" r="1.2" fill="currentColor"/></svg></button>
       <span id="syncStatus" class="sync" role="status"></span>
       <button id="installBtn" class="small hidden" type="button"></button>
     </div>
@@ -1338,6 +1359,36 @@ $('markAllBtn').addEventListener('click', () => {
   const allMarked = state.recipes.every(isMarked);
   state.marked = allMarked ? [] : state.recipes.map(r => r.id);
   save(); stayInArchive(renderAll);
+});
+
+/* ---------- Kolory aplikacji (jak Widok → Wygląd w programie na Maca); zapamiętane tylko na tym urządzeniu ---------- */
+const THEMES = [
+  { key: '', name: 'Klasyczny (jasny/ciemny jak telefon)', sw: '#8a4b1f' },
+  { key: 'szalwia', name: 'Szałwia', sw: '#4b7653' },
+  { key: 'morski', name: 'Morski', sw: '#1e6390' },
+  { key: 'malina', name: 'Malina', sw: '#a3304f' },
+  { key: 'grafit', name: 'Grafit (ciemny)', sw: '#4cc2b2' },
+];
+const THEME_KEY = 'przepisy-kolory';
+function setTheme(key) {
+  if (key) document.documentElement.dataset.kolory = key; else delete document.documentElement.dataset.kolory;
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelectorAll('meta[name=theme-color]').forEach(m => { if (!m.dataset.orig) m.dataset.orig = m.content; m.content = key ? bg : m.dataset.orig; });
+}
+let savedTheme = ''; try { savedTheme = localStorage.getItem(THEME_KEY) || ''; } catch (e) {}
+if (THEMES.some(t => t.key === savedTheme)) setTheme(savedTheme);
+$('themeBtn').addEventListener('click', async () => {
+  const before = document.documentElement.dataset.kolory || '';
+  let chosen = before;
+  const mark = () => document.querySelectorAll('[data-theme-opt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.themeOpt === chosen));
+  const p = dialog('Kolory aplikacji – stuknij zestaw, aby go zobaczyć, i potwierdź „Zapisz”.', { ok: 'Zapisz', primary: true });
+  const list = el('div', { class: 'theme-list' });
+  THEMES.forEach(t => list.append(el('button', { type: 'button', 'data-theme-opt': t.key,
+    onclick: () => { chosen = t.key; setTheme(chosen); mark(); } }, el('span', { class: 'theme-swatch', style: 'background:' + t.sw }), t.name)));
+  $('modalFields').append(list);
+  mark();
+  if (await p) { try { localStorage.setItem(THEME_KEY, chosen); } catch (e) {} toast('Zapisano kolory'); }
+  else setTheme(before);
 });
 
 /* ---------- Kopia danych: wymiana z programem na Maca (Plik → Eksportuj / Importuj dane) ---------- */

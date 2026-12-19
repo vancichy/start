@@ -11,6 +11,9 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # ikony rysujemy bez okna
 
 HERE = Path(__file__).resolve().parent
 SRC = HERE.parent / "laczona-lista.html"
