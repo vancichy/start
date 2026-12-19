@@ -1112,12 +1112,18 @@ function dialog(text, opts) {
       fields.append(el('label', null, f.label, i)); return i;
     });
     m.querySelector('.box').classList.toggle('wide', (opts.fields || []).some(f => f.area));
+    // dodatkowe przyciski (np. „Wybierz plik…”) – nie zamykają okna
+    const extras = (opts.extra || []).map(x => {
+      const b = el('button', { type: 'button', text: x.label });
+      b.addEventListener('click', () => x.onClick(inputs, b));
+      cancel.parentElement.insertBefore(b, cancel); return b;
+    });
     m.classList.remove('hidden');
     (inputs[0] || cancel).focus();
     if (inputs[0]) inputs[0].select();
-    const focusables = () => [...inputs, cancel, ok];
+    const focusables = () => [...inputs, ...extras, cancel, ok];
     const done = v => {
-      m.classList.add('hidden');
+      m.classList.add('hidden'); extras.forEach(b => b.remove());
       ok.removeEventListener('click', onOk); cancel.removeEventListener('click', onCancel);
       m.removeEventListener('click', onBg); document.removeEventListener('keydown', onKey);
       if (prevFocus && prevFocus.focus && document.contains(prevFocus)) prevFocus.focus();
@@ -1345,10 +1351,22 @@ function mergeImport(incoming) {
   ['alias', 'names'].forEach(k => { for (const key in incoming.combo[k]) if (!(key in state.combo[k])) state.combo[k][key] = incoming.combo[k][key]; });
   return [added, replaced];
 }
+// Plik z kopią: zapis działa poza ramką claude.ai (np. aplikacja na iPhonie), wybór pliku – wszędzie
+const canDownload = (() => { try { return window.self === window.top; } catch (e) { return false; } })();
+function downloadJson(json) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: 'przepisy-kopia-' + new Date().toLocaleDateString('sv') + '.json' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+function pickFile(inputs) {
+  const f = el('input', { type: 'file', accept: '.json,application/json,text/plain' });
+  f.addEventListener('change', async () => { if (f.files[0]) inputs[0].value = await f.files[0].text(); });
+  f.click();
+}
 $('exportBtn').addEventListener('click', async () => {
   const json = JSON.stringify(state);
-  const v = await dialog('Kopia wszystkich przepisów (' + state.recipes.length + '). Aby przenieść je do programu na Maca: skopiuj, w programie wybierz Plik → Importuj dane i wklej.',
-    { ok: 'Kopiuj', fields: [{ label: 'Kopia danych', value: json, area: true, readonly: true }] });
+  const v = await dialog('Kopia wszystkich przepisów (' + state.recipes.length + '). Aby przenieść je do programu na Maca: skopiuj albo zapisz plik, a w programie wybierz Plik → Importuj dane.',
+    { ok: 'Kopiuj', fields: [{ label: 'Kopia danych', value: json, area: true, readonly: true }],
+      extra: canDownload ? [{ label: 'Zapisz plik', onClick: () => downloadJson(json) }] : [] });
   if (!v) return;
   try {
     if (!navigator.clipboard || !window.isSecureContext) throw new Error('Schowek niedostępny');
@@ -1359,8 +1377,9 @@ $('exportBtn').addEventListener('click', async () => {
   }
 });
 $('importBtn').addEventListener('click', async () => {
-  const v = await dialog('Wklej kopię danych (z programu na Maca: Plik → Eksportuj dane). Nowe przepisy zostaną dopisane, a te same – zastąpione wersją z kopii.',
-    { ok: 'Dołącz przepisy', fields: [{ label: 'Kopia danych', value: '', area: true, placeholder: '{"recipes":[…]}' }] });
+  const v = await dialog('Wklej kopię danych albo wybierz plik – np. plik programu na Maca: iCloud Drive → Przepisy → przepisy.json. Nowe przepisy zostaną dopisane, a te same – zastąpione wersją z kopii.',
+    { ok: 'Dołącz przepisy', fields: [{ label: 'Kopia danych', value: '', area: true, placeholder: '{"recipes":[…]}' }],
+      extra: [{ label: 'Wybierz plik…', onClick: pickFile }] });
   if (!v) return;
   let incoming = null;
   try { incoming = normalize(JSON.parse(v[0])); } catch (e) { incoming = null; }
