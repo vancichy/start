@@ -6,4 +6,5 @@ __version__ = "1.2"
 __shell__ = 1
 __changes__ = """\
 • Nowa ikona: uśmiechnięta buźka w czapce kucharskiej z łyżką i widelcem.
-  (W Docku zmieni się od razu; w Launchpadzie i Finderze – po przebudowaniu aplikacji.)"""
+  (W Docku zmieni się od razu; w Launchpadzie i Finderze – po przebudowaniu aplikacji.)
+• Ikona także w oknie przepisu, pod przyciskiem „Zmień nazwę”."""
