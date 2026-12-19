@@ -23,7 +23,7 @@ from .core import (
     build_combo, combo_recipes, combo_text, factor_of, fmt_date, hide_line, merge_import, mk_item, new_id, norm_txt, normalize,
     now_iso, qty_text, recipe_text, recipe_word, rename_line, set_line_checked, sorted_lines, source_text,
 )
-from .icon import app_icon
+from .icon import app_icon, icon_pixmap
 from .parser import capitalize, fmt_num, format_q, parse_qty, parse_recipe, plural
 
 ROLE = Qt.UserRole
@@ -237,10 +237,23 @@ class MainWindow(QMainWindow):
         self.btn_rename = QToolButton()
         self.btn_rename.setText("Zmień nazwę")
         self.btn_rename.clicked.connect(self.rename_recipe)
-        v.addLayout(hbox(self.rv_title, self.btn_rename, stretch_first=True))
-        self.rv_meta = label("", "muted")
-        v.addWidget(self.rv_meta)
-        v.addWidget(label("✓ Zapisany w archiwum – każda zmiana (ilości, odhaczenia, nazwy) zapisuje się sama.", "ok"))
+        # nagłówek: po lewej opis i przyciski, po prawej „Zmień nazwę”, a pod nim ikona programu na środku wolnego miejsca
+        head = QGridLayout()
+        head.setContentsMargins(0, 0, 0, 0)
+        head.setColumnStretch(1, 1)
+        head.addWidget(self.rv_title, 0, 0)
+        head.addWidget(self.btn_rename, 0, 1, Qt.AlignRight | Qt.AlignTop)
+        self.rv_meta = label("", "muted", wrap=False)
+        head.addWidget(self.rv_meta, 1, 0)
+        head.addWidget(label("✓ Zapisany w archiwum – każda zmiana (ilości, odhaczenia, nazwy) zapisuje się sama.", "ok", wrap=False), 2, 0)
+        self.rv_icon = QLabel()
+        self.rv_icon.setAlignment(Qt.AlignCenter)
+        self.rv_icon.setMinimumSize(96, 96)
+        dpr = max(2.0, QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 2.0)
+        pm = icon_pixmap(int(96 * dpr))
+        pm.setDevicePixelRatio(dpr)
+        self.rv_icon.setPixmap(pm)
+        v.addLayout(head)
 
         self.sp_servings, self.sp_people = QSpinBox(), QSpinBox()
         for sp in (self.sp_servings, self.sp_people):
@@ -254,9 +267,8 @@ class MainWindow(QMainWindow):
         grid.addWidget(QLabel("Przelicz na (osób)"))
         grid.addWidget(self.sp_people)
         grid.addStretch(1)
-        v.addLayout(grid)
+        head.addLayout(grid, 3, 0)
         self.rv_warn = label("Przepis nie podaje liczby porcji — wpisz, na ile osób jest, żeby ilości przeliczyły się poprawnie.", "warn")
-        v.addWidget(self.rv_warn)
 
         self.btn_mark = button("+ Do łączonej listy", True)
         self.btn_mark.setCheckable(True)
@@ -265,7 +277,9 @@ class MainWindow(QMainWindow):
         b_copy.clicked.connect(self.copy_list)
         b_clear.clicked.connect(self.clear_recipe_checks)
         b_print.clicked.connect(self.print_list)
-        v.addLayout(hbox(self.btn_mark, b_copy, b_clear, b_print, None))
+        head.addLayout(hbox(self.btn_mark, b_copy, b_clear, b_print, None), 4, 0)
+        head.addWidget(self.rv_icon, 1, 1, 4, 1, Qt.AlignCenter)  # ikona obejmuje wiersze od opisu do przycisków
+        v.addWidget(self.rv_warn)
 
         self.items_tree = QTreeWidget()
         self.items_tree.setHeaderLabels(["Składnik", "Ilość"])
