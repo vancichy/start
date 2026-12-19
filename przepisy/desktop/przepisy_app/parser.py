@@ -214,7 +214,7 @@ def capitalize(s: str) -> str:
 def clean_name(s: str) -> str:
     s = re.sub(r"^(stołow" + W + "*|stolow" + W + "*|płask" + W + "*|plask" + W + "*|czubat" + W + "*|kopiast" + W + r"*)\s+", "", s, count=1, flags=I)
     s = re.sub(r"^(x|×)\s+", "", s, count=1, flags=I)
-    s = re.sub(r"[\s,;:–—-]+$", "", s, count=1)
+    s = re.sub(r"[\s,;:.–—-]+$", "", s, count=1)
     s = re.sub(r"^[\s,;:–—-]+", "", s, count=1)
     return s.strip()
 
@@ -256,8 +256,30 @@ def parse_ingredient_line(line: str) -> dict | None:
     return {"name": capitalize(re.sub(r"\.$", "", s, count=1)), "q": None, "raw": note}
 
 
+# Opis przygotowania: zdania zamiast pozycji listy („Mięso pokroić w kostkę i obsmażyć.”)
+def clean_step(s: str) -> str:
+    s = re.sub(r"^[\s\-–—*•·▪●◦○]+", "", s, count=1)
+    return re.sub(r"^(krok\s*)?\d{1,2}\s*[.):]\s*", "", s, count=1, flags=I).strip()
+
+
+def looks_like_sentence(s: str) -> bool:
+    wc = word_count(s)
+    if wc > 12 or re.search(r"[.!?]\s+[A-ZĄĆĘŁŃÓŚŹŻ]", s):
+        return True
+    if re.search(r"[.!?]$", s) and wc >= 4:
+        m = LEAD_RE.match(s)
+        return not (m and m[3] and wc <= 8)  # „500 g mąki typ 450.” to nadal składnik
+    return False
+
+
 def parse_recipe(text: str) -> dict:
-    out = {"title": "", "servings": None, "items": [], "onlyUrl": False, "hadUrl": False}
+    out = {"title": "", "servings": None, "items": [], "steps": [], "onlyUrl": False, "hadUrl": False}
+
+    def add_step(t: str) -> None:
+        t = capitalize(clean_step(t))
+        if t and not re.match(r"^smacznego", t, I):
+            out["steps"].append(t)
+
     out["hadUrl"] = bool(URL_RE.search(text))
     without_urls = URL_RE.sub("", text).strip()
     if out["hadUrl"] and len(re.sub(r"\s+", "", without_urls)) < 15:
@@ -269,6 +291,7 @@ def parse_recipe(text: str) -> dict:
     capture = not has_start
     first_text = True
     group = ""
+    in_steps = False  # po nagłówku „Przygotowanie”, „Sposób przygotowania”…
 
     for raw in lines:
         if not raw:
@@ -281,7 +304,7 @@ def parse_recipe(text: str) -> dict:
         if START_RE.search(plain):
             if serv and not out["servings"]:
                 out["servings"] = serv
-            capture, first_text, group = True, False, ""
+            capture, first_text, group, in_steps = True, False, "", False
             after = ":".join(plain.split(":")[1:]).strip()
             if after and not find_servings(after):
                 for p in re.split(r"[;,](?![^(]*\))", after):
@@ -290,8 +313,15 @@ def parse_recipe(text: str) -> dict:
                         it["group"] = ""
                         out["items"].append(it)
             continue
-        if STOP_RE.search(plain) and word_count(plain) <= 6:
+        if STOP_RE.search(plain):
             capture, first_text = False, False
+            in_steps = not re.match(r"^smacznego", plain, I)
+            i = plain.find(":")
+            after = plain[i + 1:].strip() if i >= 0 else ""
+            if word_count(plain) > 6:
+                add_step(after or plain)
+            elif after and in_steps:
+                add_step(after)
             continue
         lead = LEAD_RE.match(plain)
         if serv and word_count(plain) <= 8 and not (lead and lead[3]):  # „Porcje: 6”, „Na 4 osoby”
@@ -318,12 +348,16 @@ def parse_recipe(text: str) -> dict:
                 out["title"] = re.sub(r"[:.]$", "", plain, count=1)
                 continue
         if not capture:
+            if in_steps:
+                add_step(plain)
             continue
         if re.search(r":$", plain) and not re.search(r"\d", plain):  # podsekcja, np. „Na sos:”
             group = capitalize(re.sub(r":$", "", plain, count=1))
             continue
-        it = parse_ingredient_line(plain)
+        it = None if looks_like_sentence(plain) else parse_ingredient_line(plain)
         if it:
             it["group"] = group
             out["items"].append(it)
+        else:
+            add_step(plain)  # zdanie = opis przygotowania
     return out

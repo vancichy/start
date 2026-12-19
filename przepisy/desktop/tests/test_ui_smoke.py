@@ -70,3 +70,22 @@ def test_external_change_reloads(win):
     path.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
     w.reload_external()
     assert w.state["recipes"][0]["name"] == "Bigos z innego Maca"
+
+
+def test_steps_and_themes(win):
+    w, path = win
+    from PySide6.QtWidgets import QApplication
+    from przepisy_app import themes
+    w.show_paste()
+    w.paste_edit.setPlainText("Placki\nSkładniki:\n1 kg ziemniaków\n1 jajko\nZiemniaki zetrzyj na tarce.\nDodaj jajko i usmaż placki na złoto.")
+    w.parse_and_save()
+    html = w.rv_steps.toHtml()
+    assert "Ziemniaki zetrzyj na tarce." in html and "usmaż placki" in html
+    r = w.active()
+    assert [i["name"] for i in r["items"]] == ["Ziemniaków", "Jajko"]
+    for key in themes.THEMES:
+        w.set_theme(key)
+        QApplication.processEvents()
+    assert QApplication.instance().palette().window().color().name() == themes.THEMES["grafit"]["bg"]
+    w.set_theme("system")
+    assert QApplication.instance().palette().window().color().name() != themes.THEMES["grafit"]["bg"]

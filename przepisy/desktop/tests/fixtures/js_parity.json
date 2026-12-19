@@ -55,6 +55,9 @@
      "group": ""
     }
    ],
+   "steps": [
+    "Mięso pokrój w kostkę i podsmaż."
+   ],
    "onlyUrl": false,
    "hadUrl": false
   },
@@ -146,6 +149,7 @@
      "group": "Przyprawy"
     }
    ],
+   "steps": [],
    "onlyUrl": false,
    "hadUrl": false
   },
@@ -209,6 +213,9 @@
      "group": ""
     }
    ],
+   "steps": [
+    "Wszystko zmiksuj."
+   ],
    "onlyUrl": false,
    "hadUrl": false
   },
@@ -261,6 +268,9 @@
      "group": ""
     }
    ],
+   "steps": [
+    "Zaczyn..."
+   ],
    "onlyUrl": false,
    "hadUrl": false
   },
@@ -268,6 +278,7 @@
    "title": "",
    "servings": null,
    "items": [],
+   "steps": [],
    "onlyUrl": true,
    "hadUrl": true
   },
@@ -325,6 +336,9 @@
      "raw": "do posypania",
      "group": ""
     }
+   ],
+   "steps": [
+    "Gotuj 20 minut."
    ],
    "onlyUrl": false,
    "hadUrl": true
@@ -406,6 +420,7 @@
      "group": ""
     }
    ],
+   "steps": [],
    "onlyUrl": false,
    "hadUrl": false
   },
@@ -479,6 +494,211 @@
      "raw": "",
      "group": "Na sos"
     }
+   ],
+   "steps": [],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Naleśniki",
+   "servings": null,
+   "items": [
+    {
+     "name": "Jajka",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mleka",
+     "q": {
+      "amount": 500,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mąki pszennej typ 450",
+     "q": {
+      "amount": 250,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Soli",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "szczypta",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "steps": [
+    "Wszystkie składniki zmiksuj na gładkie ciasto. Odstaw na 15 minut.",
+    "Smaż cienkie naleśniki na rozgrzanej patelni."
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Zupa krem z dyni",
+   "servings": 6,
+   "items": [
+    {
+     "name": "Dyni",
+     "q": {
+      "amount": 1000,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Cebula",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Bulionu",
+     "q": {
+      "amount": 1000,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Śmietanki 30%",
+     "q": {
+      "amount": 200,
+      "max": null,
+      "unit": "ml",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "steps": [
+    "Dynię obierz i pokrój w kostkę.",
+    "Cebulę zeszklij na maśle, dodaj dynię i bulion.",
+    "Gotuj 20 minut, zmiksuj i dodaj śmietankę.",
+    "Podawaj z pestkami dyni."
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Sałatka",
+   "servings": null,
+   "items": [
+    {
+     "name": "Sałata",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Pomidory",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Ogórek",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "steps": [
+    "Warzywa umyj, pokrój i wymieszaj z sosem winegret."
+   ],
+   "onlyUrl": false,
+   "hadUrl": false
+  },
+  {
+   "title": "Placki ziemniaczane",
+   "servings": null,
+   "items": [
+    {
+     "name": "Ziemniaków",
+     "q": {
+      "amount": 1000,
+      "max": null,
+      "unit": "g",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Jajko",
+     "q": {
+      "amount": 1,
+      "max": null,
+      "unit": "",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    },
+    {
+     "name": "Mąki",
+     "q": {
+      "amount": 2,
+      "max": null,
+      "unit": "lyzka",
+      "extra": ""
+     },
+     "raw": "",
+     "group": ""
+    }
+   ],
+   "steps": [
+    "Ziemniaki zetrzyj na tarce i odlej nadmiar wody.",
+    "Dodaj jajko, mąkę i sól, wymieszaj.",
+    "Smaż na złoty kolor z obu stron."
    ],
    "onlyUrl": false,
    "hadUrl": false

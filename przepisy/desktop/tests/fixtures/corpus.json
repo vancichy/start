@@ -7,8 +7,50 @@
   "https://www.kwestiasmaku.com/przepis/zupa",
   "Zupa pomidorowa\nhttps://example.com/x\nSkładniki\n* 1 l bulionu\n* 400 g pomidorów z puszki\n* 100 ml śmietany 18% (opcjonalnie)\n* makaron – 200 g\n* natka pietruszki do posypania\n\nPrzygotowanie\nGotuj 20 minut.",
   "Sałatka\n- ogórek 2 szt. (duże)\n- pomidory: 3\n- 1/2 cebuli czerwonej\n- 2-3 ząbki czosnku\n- 1 1/2 łyżeczki soli\n- oliwa z oliwek\n- 150 dag sera feta\nSmacznego!",
-  "Składniki na sos:\n2 łyżki masła\nNa sos:\n1 łyżka mąki\n250 ml mleka\nok. 50 g parmezanu\n1 opakowanie makaronu\nkostka rosołowa"
+  "Składniki na sos:\n2 łyżki masła\nNa sos:\n1 łyżka mąki\n250 ml mleka\nok. 50 g parmezanu\n1 opakowanie makaronu\nkostka rosołowa",
+  "Naleśniki\n2 jajka\n500 ml mleka\n250 g mąki pszennej typ 450.\nszczypta soli\nWszystkie składniki zmiksuj na gładkie ciasto. Odstaw na 15 minut.\nSmaż cienkie naleśniki na rozgrzanej patelni.\nSmacznego!",
+  "Zupa krem z dyni (6 porcji)\nTa zupa świetnie rozgrzewa jesienią i jest bardzo prosta.\nSkładniki:\n1 kg dyni\n1 cebula\n1 l bulionu\n200 ml śmietanki 30%\nSposób przygotowania:\n1. Dynię obierz i pokrój w kostkę.\n2) Cebulę zeszklij na maśle, dodaj dynię i bulion.\nKrok 3: Gotuj 20 minut, zmiksuj i dodaj śmietankę.\nWskazówki:\nPodawaj z pestkami dyni.",
+  "Sałatka\n- 1 sałata\n- 2 pomidory\n- 1 ogórek\nPrzygotowanie: warzywa umyj, pokrój i wymieszaj z sosem winegret.",
+  "Placki ziemniaczane\nSkładniki:\n1 kg ziemniaków\n1 jajko\n2 łyżki mąki\nZiemniaki zetrzyj na tarce i odlej nadmiar wody.\nDodaj jajko, mąkę i sól, wymieszaj.\nSmaż na złoty kolor z obu stron."
  ],
- "qty": ["1,5 kg", "2 łyżki", "do smaku", "", "3", "½ szklanki", "2-3 ząbki", "ok. 200 g", "1 1/2 łyżeczki", "750 ml", "0,5 l mleka", "12 szt.", "1/3 puszki", "abc"],
- "names": ["Cebula", "Cebuli", "cebule", "Kapusty kiszonej", "Kapusta kiszona", "Sól i pieprz", "Sól, pieprz", "Ząbki czosnku", "Czosnku", "Jajka", "Jajek", "Ziemniaków", "Ziemniaki", "Papryka słodka mielona", "Kostka rosołowa", "Bułka tarta", "Mięsa wołowego", "Mąki", "Śmietana 18% (opcjonalnie)", "Papier do pieczenia", "Liście laurowe", "Chleb"]
+ "qty": [
+  "1,5 kg",
+  "2 łyżki",
+  "do smaku",
+  "",
+  "3",
+  "½ szklanki",
+  "2-3 ząbki",
+  "ok. 200 g",
+  "1 1/2 łyżeczki",
+  "750 ml",
+  "0,5 l mleka",
+  "12 szt.",
+  "1/3 puszki",
+  "abc"
+ ],
+ "names": [
+  "Cebula",
+  "Cebuli",
+  "cebule",
+  "Kapusty kiszonej",
+  "Kapusta kiszona",
+  "Sól i pieprz",
+  "Sól, pieprz",
+  "Ząbki czosnku",
+  "Czosnku",
+  "Jajka",
+  "Jajek",
+  "Ziemniaków",
+  "Ziemniaki",
+  "Papryka słodka mielona",
+  "Kostka rosołowa",
+  "Bułka tarta",
+  "Mięsa wołowego",
+  "Mąki",
+  "Śmietana 18% (opcjonalnie)",
+  "Papier do pieczenia",
+  "Liście laurowe",
+  "Chleb"
+ ]
 }

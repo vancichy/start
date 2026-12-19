@@ -16,11 +16,17 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns build/icon.iconset -o build/Przepisy.icns
 
+# Kod programu (przepisy_app) idzie do aplikacji jako zwykłe pliki, a nie wkompilowany –
+# dzięki temu „Sprawdź aktualizacje” może go podmienić bez ponownego budowania.
+find przepisy_app -name __pycache__ -type d -prune -exec rm -rf {} +
+rm -rf dist/Przepisy.app
 pyinstaller --noconfirm --clean --windowed --name Przepisy \
   --icon build/Przepisy.icns \
   --osx-bundle-identifier pl.przepisy.laczona-lista \
+  --exclude-module przepisy_app \
+  --add-data "przepisy_app:przepisy_app" \
   przepisy.py
 
 echo
 echo "Gotowe: dist/Przepisy.app"
-echo "Przenieś do Aplikacji:  mv dist/Przepisy.app /Applications/"
+echo "Przenieś do Aplikacji:  rm -rf /Applications/Przepisy.app && mv dist/Przepisy.app /Applications/"

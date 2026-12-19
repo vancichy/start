@@ -7,6 +7,25 @@ wklejanie przepisów, archiwum ze znacznikami, łączona lista zakupów z edycj�
 Rozpoznawanie składników i sumowanie działa **tak samo jak w wersji www** – sprawdzają to testy
 (`tests/test_parity.py` porównuje wyniki z kodem JavaScript).
 
+## Wygląd
+
+*Widok → Wygląd*: Systemowy (jasny/ciemny jak macOS), Szałwia, Morski, Malina, Grafit (ciemny).
+Wybór jest zapamiętywany na danym komputerze.
+
+## Aktualizacje
+
+Przycisk **Sprawdź aktualizacje** (lewa kolumna, na dole; także *Pomoc → Sprawdź aktualizacje…*).
+Program pobiera nową wersję z GitHuba, sprawdza ją, instaluje i uruchamia się ponownie. Przepisy zostają bez zmian.
+Po starcie program sam sprawdza w tle, czy jest nowa wersja – wtedy przycisk zmienia się na „⬆ Zainstaluj wersję …”.
+
+Jak to działa: kod programu leży w aplikacji jako zwykłe pliki, a aktualizacja zapisuje nowszy w
+`~/Library/Application Support/Przepisy/kod/<wersja>`. Jeśli nowej wersji nie da się uruchomić, program wraca
+do wersji wbudowanej. Rzadko (gdy zmienią się wbudowane biblioteki) aktualizacja poprosi o jednorazowe
+zbudowanie aplikacji od nowa i poda polecenia do skopiowania.
+
+Dla autora zmian: przy każdej zmianie programu podnieś `__version__` w `przepisy_app/__init__.py`
+i opisz ją w `__changes__`.
+
 ## Gdzie są dane
 
 Plik `iCloud Drive/Przepisy/przepisy.json` (gdy iCloud jest wyłączony: `Dokumenty/Przepisy/przepisy.json`).
@@ -38,7 +57,11 @@ python3 przepisy.py
 ./build_mac.sh
 ```
 
-Gotowa aplikacja jest w `dist/Przepisy.app` – przenieś ją do folderu Aplikacje.
+Gotowa aplikacja jest w `dist/Przepisy.app` – przenieś ją do folderu Aplikacje (zastępując starą):
+
+```bash
+rm -rf /Applications/Przepisy.app && mv dist/Przepisy.app /Applications/
+```
 Przy pierwszym uruchomieniu macOS może ją zablokować (nie jest podpisana): kliknij ją prawym przyciskiem → **Otwórz** → **Otwórz**.
 
 ## Testy

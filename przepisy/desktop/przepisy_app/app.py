@@ -8,17 +8,17 @@ from datetime import datetime
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QFont, QGuiApplication, QKeySequence, QShortcut, QTextDocument, QBrush, QColor
+from PySide6.QtCore import QFileSystemWatcher, QObject, QSettings, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QFont, QGuiApplication, QKeySequence, QShortcut, QTextDocument, QBrush, QColor
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout,
     QHBoxLayout, QHeaderView, QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-    QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QToolButton, QTreeWidget,
+    QPlainTextEdit, QProgressBar, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStackedWidget, QTextBrowser, QToolButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-from . import store
+from . import __version__, store, themes, updater
 from .core import (
     build_combo, combo_recipes, combo_text, factor_of, fmt_date, hide_line, merge_import, mk_item, new_id, norm_txt, normalize,
     now_iso, qty_text, recipe_text, recipe_word, rename_line, set_line_checked, sorted_lines, source_text,
@@ -27,16 +27,23 @@ from .icon import app_icon
 from .parser import capitalize, fmt_num, format_q, parse_qty, parse_recipe, plural
 
 ROLE = Qt.UserRole
-STYLE = """
-QPushButton[primary="true"] { background: #8a4b1f; color: white; border: 1px solid #8a4b1f; border-radius: 6px; padding: 6px 14px; font-weight: 600; }
-QPushButton[primary="true"]:hover { background: #a05a27; }
-QPushButton[primary="true"]:checked { background: #5e3313; }
-QLabel[role="title"] { font-size: 20px; font-weight: 700; }
-QLabel[role="muted"] { color: palette(placeholder-text); }
-QLabel[role="ok"] { color: #2e7d32; }
-QLabel[role="warn"] { color: #b3261e; }
-QListWidget#archive::item { padding: 5px 2px; }
-"""
+HEAD_COLOR = ["#b06a35"]  # kolor nagłówków działów – zależy od zestawu kolorów
+
+
+def steps_html(steps: list[str]) -> str:
+    """Kroki jako lista numerowana; linia zakończona dwukropkiem („Sos:”) to śródtytuł."""
+    out, items = [], []
+    for t in steps:
+        if t.endswith(":"):
+            if items:
+                out.append("<ol>" + "".join(items) + "</ol>")
+                items = []
+            out.append(f"<p><b>{escape(t)}</b></p>")
+        else:
+            items.append(f"<li style='margin-bottom:6px'>{escape(t)}</li>")
+    if items:
+        out.append("<ol>" + "".join(items) + "</ol>")
+    return "".join(out)
 
 
 def button(text: str, primary: bool = False, tip: str = "") -> QPushButton:
@@ -110,6 +117,21 @@ class TextDialog(QDialog):
         self.resize(640, 460)
 
 
+class UpdateChecker(QObject):
+    """Sprawdza GitHuba w tle, żeby okno nie zamarzało."""
+    done = Signal(object)
+
+    def start(self):
+        import threading
+
+        def run():
+            try:
+                self.done.emit(updater.check())
+            except Exception as e:  # brak internetu itp.
+                self.done.emit(e)
+        threading.Thread(target=run, daemon=True).start()
+
+
 class MainWindow(QMainWindow):
     def __init__(self, path: Path):
         super().__init__()
@@ -168,6 +190,9 @@ class MainWindow(QMainWindow):
         self.btn_mark_all.clicked.connect(self.mark_all)
         lv.addWidget(self.btn_mark_all)
         lv.addWidget(label("Pole wyboru przy przepisie = przepis trafia na łączoną listę zakupów.", "muted"))
+        self.btn_update = button("Sprawdź aktualizacje", tip=f"Wersja programu: {__version__}")
+        self.btn_update.clicked.connect(self.check_updates)
+        lv.addWidget(self.btn_update)
         left.setMinimumWidth(260)
         split.addWidget(left)
 
@@ -266,14 +291,19 @@ class MainWindow(QMainWindow):
         b_add.clicked.connect(self.add_custom_item)
         v.addLayout(hbox(self.custom_name, self.custom_qty, b_add, stretch_first=True))
 
+        v.addWidget(label("<b>Sposób przygotowania</b>"))
+        self.rv_steps = QTextBrowser()
+        self.rv_steps.setOpenLinks(False)
+        self.rv_steps.setMinimumHeight(120)
+        v.addWidget(self.rv_steps, 1)
         self.btn_text = QToolButton()
-        self.btn_text.setText("Pokaż treść przepisu")
+        self.btn_text.setText("Pokaż cały wklejony tekst")
         self.btn_text.setCheckable(True)
         self.rv_text = QPlainTextEdit()
         self.rv_text.setReadOnly(True)
         self.rv_text.setVisible(False)
         self.rv_text.setMaximumHeight(220)
-        self.btn_text.toggled.connect(lambda on: (self.rv_text.setVisible(on), self.btn_text.setText("Ukryj treść przepisu" if on else "Pokaż treść przepisu")))
+        self.btn_text.toggled.connect(lambda on: (self.rv_text.setVisible(on), self.btn_text.setText("Ukryj wklejony tekst" if on else "Pokaż cały wklejony tekst")))
         v.addWidget(self.btn_text, 0, Qt.AlignLeft)
         v.addWidget(self.rv_text)
         return w
@@ -369,6 +399,19 @@ class MainWindow(QMainWindow):
         m = mb.addMenu("Widok")
         act(m, "Łączona lista zakupów", self.open_combo, "Ctrl+L")
         act(m, "Szukaj przepisu", lambda: (self.search.setFocus(), self.search.selectAll()), QKeySequence.Find)
+        m.addSeparator()
+        look = m.addMenu("Wygląd")
+        self.theme_group = QActionGroup(self)
+        current = QSettings().value("theme", themes.DEFAULT)
+        for key, t in themes.THEMES.items():
+            a = QAction(t["name"], self, checkable=True)
+            a.setChecked(key == current)
+            a.triggered.connect(lambda _=False, k=key: self.set_theme(k))
+            self.theme_group.addAction(a)
+            look.addAction(a)
+        m = mb.addMenu("Pomoc")
+        act(m, "Sprawdź aktualizacje…", self.check_updates)
+        act(m, "O programie Przepisy", lambda: QMessageBox.about(self, "Przepisy", f"<b>Przepisy – łączona lista zakupów</b><br>Wersja {__version__}<br><br>Dane: {escape(str(self.path))}"))
 
     # ------------------------------------------------------------ dane: zapis, cofanie, zmiany z zewnątrz
     def active(self) -> dict | None:
@@ -491,6 +534,11 @@ class MainWindow(QMainWindow):
                 sp.blockSignals(False)
         self.rv_warn.setVisible(not r.get("servingsKnown", True))
         self.rv_text.setPlainText(r.get("text") or "(brak zapisanej treści — pozycje dodane ręcznie)")
+        self.btn_text.setVisible(bool(r.get("text")))
+        # kroki liczone z zapisanego tekstu – działa też dla przepisów zapisanych wcześniej
+        steps = parse_recipe(r["text"])["steps"] if r.get("text") else []
+        self.rv_steps.setHtml(steps_html(steps) if steps else
+                              "<p style='color:gray'>W zapisanym tekście nie ma opisu przygotowania – są tylko składniki.</p>")
 
         tree = self.items_tree
         tree.blockSignals(True)
@@ -604,7 +652,7 @@ class MainWindow(QMainWindow):
         f = item.font(0)
         f.setBold(True)
         item.setFont(0, f)
-        item.setForeground(0, QBrush(QColor("#b06a35")))
+        item.setForeground(0, QBrush(QColor(HEAD_COLOR[0])))
 
     @staticmethod
     def _strike(item: QTreeWidgetItem, on: bool):
@@ -973,6 +1021,70 @@ class MainWindow(QMainWindow):
             doc.setHtml(html)
             doc.print_(printer)
 
+    # ------------------------------------------------------------ wygląd
+    def set_theme(self, key: str):
+        QSettings().setValue("theme", key)
+        HEAD_COLOR[0] = themes.apply(QApplication.instance(), key)["head"]
+        self.refresh_all()
+
+    # ------------------------------------------------------------ aktualizacje
+    def auto_check(self):
+        """Ciche sprawdzenie po starcie – tylko podpowiada na przycisku, niczego nie instaluje."""
+        self._checker = UpdateChecker()
+        self._checker.done.connect(self._auto_checked)
+        self._checker.start()
+
+    def _auto_checked(self, m):
+        if isinstance(m, dict) and m["newer"]:
+            self.btn_update.setText(f"⬆ Zainstaluj wersję {m['version']}")
+            self.btn_update.setProperty("primary", True)
+            self.btn_update.style().polish(self.btn_update)
+
+    def check_updates(self):
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            m = updater.check()
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Aktualizacja", f"Nie udało się sprawdzić aktualizacji.\n{e}")
+            return
+        QApplication.restoreOverrideCursor()
+        if not m["newer"]:
+            QMessageBox.information(self, "Aktualizacja", f"Masz najnowszą wersję ({__version__}).")
+            return
+        if m["needs_rebuild"]:
+            d = TextDialog(self, "Aktualizacja", f"Wersja {m['version']} wymaga jednorazowego zbudowania aplikacji od nowa "
+                           "(zmieniły się wbudowane biblioteki). Zamknij program i wpisz w Terminalu kolejno:",
+                           updater.rebuild_commands(), read_only=True)
+            b = button("Kopiuj polecenia", True)
+            b.clicked.connect(lambda: (QApplication.clipboard().setText(updater.rebuild_commands()), b.setText("✓ Skopiowano")))
+            d.buttons.addWidget(b)
+            d.buttons.addStretch(1)
+            close = button("Zamknij")
+            close.clicked.connect(d.accept)
+            d.buttons.addWidget(close)
+            d.resize(560, 300)
+            d.exec()
+            return
+        text = f"Dostępna jest wersja {m['version']} (masz {__version__})."
+        if m["changes"]:
+            text += "\n\nCo nowego:\n" + m["changes"]
+        text += "\n\nZainstalować i uruchomić program ponownie? Twoje przepisy zostają bez zmian."
+        if QMessageBox.question(self, "Aktualizacja", text) != QMessageBox.Yes:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            msg = updater.install(m)
+        except Exception as e:
+            QApplication.restoreOverrideCursor()
+            QMessageBox.warning(self, "Aktualizacja", f"Nie udało się zainstalować aktualizacji – program działa dalej w obecnej wersji.\n\n{e}")
+            return
+        QApplication.restoreOverrideCursor()
+        self.save_now()
+        QMessageBox.information(self, "Aktualizacja", msg + " Program uruchomi się ponownie.")
+        updater.restart()
+        QApplication.instance().quit()
+
     # ------------------------------------------------------------ eksport / import (wymiana z claude.ai)
     def export_data(self):
         text = json.dumps(self.state, ensure_ascii=False)
@@ -1036,8 +1148,11 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("Przepisy")
     app.setApplicationDisplayName("Przepisy")
+    app.setOrganizationName("Przepisy")
     app.setWindowIcon(app_icon())
-    app.setStyleSheet(STYLE)
+    HEAD_COLOR[0] = themes.apply(app, QSettings().value("theme", themes.DEFAULT))["head"]
     w = MainWindow(store.data_path())
     w.show()
+    if updater.frozen() or updater.repo_dir():
+        QTimer.singleShot(3000, w.auto_check)
     return app.exec()
